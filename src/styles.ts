@@ -460,6 +460,28 @@ export const STYLES = {
       bass: ["roundBass", "subBass"],
     },
   },
+  mathrock: {
+    name: "mathrock",
+    // Odd meters and a driving kit: 7/8 and 5/4 counted in groups, tight syncopated
+    // figures, plucky leads. Where the meter is the point.
+    keys: [
+      { parent: SCALES.major, raga: SCALES.majorPentatonic, carnatic: false },
+      { parent: SCALES.dorian, raga: SCALES.abhogi, kampita: RAGA_KAMPITA.abhogi },
+      { parent: SCALES.lydian, raga: SCALES.kalyani, kampita: RAGA_KAMPITA.kalyani },
+    ],
+    grooves: ["septuple", "quintuple", "straight", "busy"],
+    bpm: [110, 140],
+    swing: [0, 0.12],
+    density: [0.5, 0.8],
+    rootMidi: [57, 64],
+    sevenths: [4],
+    instruments: {
+      lead: ["pluck", "marimba", "squareLead", "harpsichord"],
+      pad: ["glassPad", "warmPad", "strings"],
+      arp: ["pluck", "synthArp", "celesta"],
+      bass: ["roundBass", "subBass"],
+    },
+  },
 } as const satisfies Record<string, Style>;
 
 export type StyleName = keyof typeof STYLES;

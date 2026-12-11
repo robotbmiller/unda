@@ -120,6 +120,8 @@ export interface SessionOptions {
   humanize?: boolean;
   /** Allow occasional borrowed (non-diatonic) chords in bright-major keys (default true). */
   chromatic?: boolean;
+  /** A tempo arc across the piece: speeds up (accelerando) or eases down (ritardando). */
+  tempoArc?: "accelerando" | "ritardando";
 }
 
 /** A read-only view of one section of the piece's form (for display/inspection). */
@@ -306,6 +308,7 @@ export function createSession(options: SessionOptions): Session {
     ...(sevenths !== undefined ? { sevenths } : {}),
     ...(layout !== undefined ? { form: layout } : {}),
     ...(options.intro !== undefined ? { intro: options.intro } : {}),
+    ...(options.tempoArc !== undefined ? { tempoArc: options.tempoArc } : {}),
   });
 
   // Nudge timing/dynamics off the grid via its own rng fork, so toggling humanize

@@ -84,7 +84,20 @@ export interface FormOptions {
   readonly form?: FormKind; // pin the layout; otherwise the seed picks one
   readonly intro?: boolean; // open with a one-time introduction (default true)
   readonly drone?: boolean; // raga mode: every section holds a Sa+Pa tonic drone (no progression); the pad drops out
+  /**
+   * A tempo arc across the whole piece, on top of each section's own push/pull:
+   * "accelerando" speeds up toward the end, "ritardando" eases down. Omitted keeps
+   * the flat per-section tempo.
+   */
+  readonly tempoArc?: TempoArc;
 }
+
+/** A continuous tempo bend across a piece. */
+export const TEMPO_ARCS = ["accelerando", "ritardando"] as const;
+export type TempoArc = (typeof TEMPO_ARCS)[number];
+
+/** How far the arc bends the tempo by the piece's end (±8%). */
+const TEMPO_ARC_DEPTH = 0.08;
 
 /**
  * Which voices a section plays, as an arc ACROSS the piece rather than per part.
@@ -506,6 +519,18 @@ export function buildForm(o: FormOptions): Form {
     return section;
   });
 
+  // A tempo arc bends the whole piece on top of each section's own push/pull: an
+  // accelerando tightens toward the end, a ritardando eases down. Position in the
+  // form sets the amount, so it is a continuous ramp, not a per-section switch.
+  const arcSign = o.tempoArc === "accelerando" ? 1 : o.tempoArc === "ritardando" ? -1 : 0;
+  const arced =
+    arcSign !== 0 && kind !== "kriti"
+      ? sections.map((s, i) => {
+          const at = sections.length > 1 ? i / (sections.length - 1) : 0;
+          return { ...s, bpmScale: s.bpmScale * (1 + arcSign * TEMPO_ARC_DEPTH * at) };
+        })
+      : sections;
+
   // The theme: a short phrase over the home section's opening bars, stated at the head
   // of every section (auto-transposing with each section's key) and developed there
   // according to that part's recipe.
@@ -525,5 +550,5 @@ export function buildForm(o: FormOptions): Form {
     ...(o.paths !== undefined ? { paths: o.paths } : {}),
   });
   const intro = o.intro === false ? null : buildIntro(o, home);
-  return { kind, intro, sections, motif, motifBars: MOTIF_BARS };
+  return { kind, intro, sections: arced, motif, motifBars: MOTIF_BARS };
 }

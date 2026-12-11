@@ -500,5 +500,51 @@ exports[`pickStyle > locks the seed→choice mapping (golden — guards rng draw
     "rootMidi": 59,
     "swing": 0.487,
   },
+  {
+    "bpm": 130,
+    "density": 0.658,
+    "groove": "quintuple",
+    "instruments": {
+      "arp": [
+        "pluck",
+        "synthArp",
+        "celesta",
+      ],
+      "bass": [
+        "roundBass",
+        "subBass",
+      ],
+      "lead": [
+        "pluck",
+        "marimba",
+        "squareLead",
+        "harpsichord",
+      ],
+      "pad": [
+        "glassPad",
+        "warmPad",
+        "strings",
+      ],
+    },
+    "name": "mathrock",
+    "parent": [
+      0,
+      2,
+      3,
+      5,
+      7,
+      9,
+      10,
+    ],
+    "raga": [
+      0,
+      2,
+      3,
+      5,
+      9,
+    ],
+    "rootMidi": 63,
+    "swing": 0.021,
+  },
 ]
 `;

@@ -28,6 +28,7 @@ const STYLES: StyleName[] = [
   "gamelan",
   "chiptune",
   "jazz",
+  "mathrock",
 ];
 const FORMS: (FormKind | undefined)[] = [undefined, "song", "kriti"];
 const ARP_ROLES: (ArpRole | undefined)[] = [

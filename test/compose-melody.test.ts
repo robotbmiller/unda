@@ -475,7 +475,7 @@ describe("generateMelody — tala accents", () => {
   const dronePlan = (beatsPerBar: number) =>
     generateHarmony({ rng: makeRng(1), bars: 8, beatsPerBar, drone: true });
 
-  it("marks the anga starts strong — and without accents a 7-beat cycle has only the sam", () => {
+  it("marks the anga starts strong — and a 7-beat cycle leans on its 2+2+3 grouping by default", () => {
     const accents = [0, 3, 5]; // misra chapu, 3+2+2
     const opts = (a?: readonly number[]) => ({
       rng: makeRng(9),
@@ -494,8 +494,12 @@ describe("generateMelody — tala accents", () => {
     expect(leaned.has(0)).toBe(true);
     expect([...leaned].some((b) => b === 3 || b === 5)).toBe(true);
     for (const b of leaned) expect([0, 3, 5]).toContain(b); // and nowhere else
-    // …where the even-meter default can only ever stress the downbeat.
-    expect([...strongBeats(without)]).toEqual([0]);
+    // …and without them a 7 is still counted as a grouped meter (2+2+3), not as
+    // seven even beats: it leans on 2 and 4, where an even-meter midpoint rule could not.
+    const plain = strongBeats(without);
+    expect(plain.has(0)).toBe(true);
+    expect([...plain].some((b) => b === 2 || b === 4)).toBe(true);
+    for (const b of plain) expect([0, 2, 4]).toContain(b);
   });
 
   it("resolves onto the drone's Sa/Pa where the cycle leans", () => {

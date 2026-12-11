@@ -39,13 +39,48 @@ export function metricStrength(
   accents?: readonly number[],
 ): number {
   if (startBeat === 0) return 1;
-  const accented = accents
-    ? accents.includes(startBeat)
+  // A grouped cycle (a tala, or an odd meter counted 2+2+3) stresses where its groups
+  // begin, not where an even meter would put its midpoint. Talas carry their angas
+  // implicitly; an odd meter's grouping is declared in {@link GROUPINGS}.
+  const groups =
+    accents ?? (groupStarts(beatsPerBar).length > 0 ? groupStarts(beatsPerBar) : undefined);
+  const accented = groups
+    ? groups.includes(startBeat)
     : beatsPerBar % 2 === 0 && startBeat === beatsPerBar / 2;
   if (accented) return 0.8;
   if (Number.isInteger(startBeat)) return 0.5;
   if (startBeat % 1 === 0.5) return 0.3;
   return 0.15;
+}
+
+/**
+ * How an odd meter is counted, as group sizes that sum to the meter. A 7 is not seven
+ * even beats: it is 2+2+3 (or 3+2+2), and the grouping is what makes it feel like 7
+ * rather than like a 7-beat 4/4. Only compound meters that lack an even midpoint need
+ * an entry; even meters keep the midpoint rule. Meters are keyed by name because 7/8
+ * and 5/8 are both "counted in eighths" yet not the same bar.
+ */
+export const GROUPINGS = {
+  septuple: [2, 2, 3], // 7/8
+  quintuple: [3, 2], // 5/4
+} as const satisfies Record<string, readonly number[]>;
+
+/** The beats a meter's groups begin on (always includes 0); empty for an ungrouped meter. */
+export function groupStarts(beatsPerBar: number): number[] {
+  const groups =
+    beatsPerBar === DRUM_GROOVES.septuple.beatsPerBar
+      ? GROUPINGS.septuple
+      : beatsPerBar === DRUM_GROOVES.quintuple.beatsPerBar
+        ? GROUPINGS.quintuple
+        : undefined;
+  if (!groups) return [];
+  const starts = [0];
+  let at = 0;
+  for (const g of groups.slice(0, -1)) {
+    at += g;
+    starts.push(at);
+  }
+  return starts;
 }
 
 /** A position is "strong" (gets a chord tone) at the downbeat or an even-meter midpoint. */
@@ -155,6 +190,8 @@ export interface DrumGroove {
 
 const EIGHTHS = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5];
 const SIXTEENTHS = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75];
+/** Eighth-note subdivisions across a 7-beat bar (7/8 is counted in eighths). */
+const SEVENTHS_HAT = Array.from({ length: 14 }, (_, i) => i / 2);
 
 /** Drum grooves. Most are 4/4; `waltz` is 3/4 and `sixEight` a 6/8 lilt. Pick by style. */
 export const DRUM_GROOVES = {
@@ -169,6 +206,8 @@ export const DRUM_GROOVES = {
   waltz: { beatsPerBar: 3, kick: [0], snare: [1, 2], hat: [0, 1, 2] }, // 3/4 oom-pah-pah
   sixEight: { beatsPerBar: 6, kick: [0, 3], snare: [3], hat: [0, 1, 2, 3, 4, 5] }, // 6/8 compound lilt
   swing: { beatsPerBar: 4, kick: [0, 2], snare: [1, 3], hat: EIGHTHS }, // ride on every eighth; the style's swing turns it into a shuffle
+  septuple: { beatsPerBar: 7, kick: [0, 4], snare: [2, 6], hat: SEVENTHS_HAT }, // 7/8, grouped 2+2+3
+  quintuple: { beatsPerBar: 5, kick: [0, 3], snare: [2, 4], hat: [0, 1, 2, 3, 4] }, // 5/4, grouped 3+2
   none: { beatsPerBar: 4, kick: [], snare: [], hat: [] },
 
   // ── talas ──
