@@ -175,6 +175,26 @@ describe("renderOffline", () => {
     expect(cap.ctx!.length).toBe(r.channels[0]!.length);
   });
 
+  it("lengthBeats caps how much music a seconds render composes", async () => {
+    const opts = { seed: 1, bpm: 120, bars: 8, beatsPerBar: 4 };
+    const cap: Cap = {};
+    const r = await renderOffline({
+      ...opts,
+      seconds: 60,
+      lengthBeats: 8,
+      createContext: factory(cap),
+    });
+    // 8 beats at 120 bpm = 4 seconds, not the 60 asked for.
+    expect(r.channels[0]!.length).toBe(Math.ceil(4 * 44100));
+    expect(cap.ctx!.oscillators.length).toBeGreaterThan(0);
+  });
+
+  it("rejects a bad lengthBeats", async () => {
+    await expect(
+      renderOffline({ seconds: 1, lengthBeats: 0, createContext: factory({}) }),
+    ).rejects.toThrow(RangeError);
+  });
+
   it("rejects a bad passes count", async () => {
     await expect(renderOffline({ passes: -1, createContext: factory({}) })).rejects.toThrow(
       RangeError,

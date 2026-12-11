@@ -101,6 +101,29 @@
         padding: 0 clamp(16px, 4vw, 28px);
         container-type: inline-size;
       }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        background: var(--surface2);
+        color: var(--ink);
+        font-family: inherit;
+        font-weight: 600;
+        font-size: 13.5px;
+        padding: 7px 12px;
+        border-radius: 9px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .pill:hover {
+        border-color: var(--line2);
+      }
+      summary.pill::marker,
+      summary.pill::-webkit-details-marker {
+        display: none;
+        content: "";
+      }
     </style>
     <script>
       document.documentElement.setAttribute("data-theme", "dark");
@@ -191,13 +214,13 @@
               display: flex;
               align-items: center;
               justify-content: space-between;
-              gap: 16px;
-              padding: 18px 22px;
+              gap: 12px;
+              padding: 14px 18px;
               border-bottom: 1px solid var(--line);
               flex-wrap: wrap;
             "
           >
-            <div style="display: flex; align-items: center; gap: 13px">
+            <div style="display: flex; align-items: center; gap: 11px">
               <button
                 id="playBtn"
                 aria-label="Play or pause"
@@ -205,8 +228,8 @@
                   position: relative;
                   display: grid;
                   place-items: center;
-                  width: 54px;
-                  height: 54px;
+                  width: 46px;
+                  height: 46px;
                   border-radius: 50%;
                   border: none;
                   cursor: pointer;
@@ -215,7 +238,7 @@
                   box-shadow: var(--shadow);
                 "
               >
-                <span id="playIcon" style="font-size: 21px; line-height: 1; margin-left: 3px"
+                <span id="playIcon" style="font-size: 18px; line-height: 1; margin-left: 3px"
                   >▶</span
                 >
                 <span
@@ -230,174 +253,107 @@
                   "
                 ></span>
               </button>
-              <div>
-                <div
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 7px;
+                  font-family: var(--font-mono);
+                  font-size: 12.5px;
+                  color: var(--ink3);
+                  white-space: nowrap;
+                "
+              >
+                <span
+                  id="liveDot"
                   style="
-                    font-family: var(--font-display);
-                    font-weight: 700;
-                    font-size: 19px;
-                    letter-spacing: -0.02em;
-                    line-height: 1.1;
+                    display: inline-block;
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 50%;
+                    background: var(--ink3);
+                    transition: background 0.3s;
                   "
-                >
-                  Live playground
-                </div>
-                <div style="font-size: 13.5px; color: var(--ink2)">
-                  Real engine · generated in your browser
-                </div>
+                ></span>
+                <span id="statusText">paused</span>
               </div>
             </div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-              <button
-                id="shuffleBtn"
-                style="
-                  display: inline-flex;
-                  align-items: center;
-                  gap: 8px;
-                  border: 1px solid var(--line);
-                  background: var(--surface2);
-                  color: var(--ink);
-                  font-weight: 600;
-                  font-size: 14px;
-                  padding: 9px 14px;
-                  border-radius: 10px;
-                  cursor: pointer;
-                  white-space: nowrap;
-                "
-              >
-                <span style="font-size: 14px">⤮</span> New track
+            <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap">
+              <button id="shuffleBtn" class="pill">
+                <span style="font-size: 14px">⤮</span> New
               </button>
-              <button
-                id="wavBtn"
-                style="
-                  display: inline-flex;
-                  align-items: center;
-                  gap: 8px;
-                  border: 1px solid var(--line);
-                  background: var(--surface2);
-                  color: var(--ink);
-                  font-weight: 600;
-                  font-size: 14px;
-                  padding: 9px 14px;
-                  border-radius: 10px;
-                  cursor: pointer;
-                  white-space: nowrap;
-                "
-              >
-                <span id="wavIcon" style="font-size: 13px">↓</span> <span id="wavLabel">WAV</span>
-              </button>
-              <button
-                id="pieceBtn"
-                style="
-                  display: inline-flex;
-                  align-items: center;
-                  gap: 8px;
-                  border: 1px solid var(--line);
-                  background: var(--surface2);
-                  color: var(--ink);
-                  font-weight: 600;
-                  font-size: 14px;
-                  padding: 9px 14px;
-                  border-radius: 10px;
-                  cursor: pointer;
-                  white-space: nowrap;
-                "
-              >
-                <span id="pieceIcon" style="font-size: 13px">♪</span>
-                <span id="pieceLabel">Piece</span>
-              </button>
-              <button
-                id="midiBtn"
-                style="
-                  display: inline-flex;
-                  align-items: center;
-                  gap: 8px;
-                  border: 1px solid var(--line);
-                  background: var(--surface2);
-                  color: var(--ink);
-                  font-weight: 600;
-                  font-size: 14px;
-                  padding: 9px 14px;
-                  border-radius: 10px;
-                  cursor: pointer;
-                  white-space: nowrap;
-                "
-              >
-                <span style="font-size: 13px">♬</span> MIDI
-              </button>
-              <button
-                id="shareBtn"
-                style="
-                  display: inline-flex;
-                  align-items: center;
-                  gap: 8px;
-                  border: 1px solid var(--line);
-                  background: var(--surface2);
-                  color: var(--ink);
-                  font-weight: 600;
-                  font-size: 14px;
-                  padding: 9px 14px;
-                  border-radius: 10px;
-                  cursor: pointer;
-                  white-space: nowrap;
-                "
-              >
+              <button id="shareBtn" class="pill">
                 <span id="shareIcon" style="font-size: 13px">↗</span>
                 <span id="shareLabel">Share</span>
               </button>
+              <details style="position: relative">
+                <summary class="pill" style="list-style: none; user-select: none">⇩ Export</summary>
+                <div
+                  style="
+                    position: absolute;
+                    right: 0;
+                    top: calc(100% + 6px);
+                    z-index: 20;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 4px;
+                    padding: 6px;
+                    background: var(--surface);
+                    border: 1px solid var(--line);
+                    border-radius: 10px;
+                    box-shadow: var(--shadow-lg);
+                  "
+                >
+                  <button id="wavBtn" class="pill" style="justify-content: flex-start">
+                    <span id="wavIcon" style="font-size: 13px">↓</span>
+                    <span id="wavLabel">WAV loop</span>
+                  </button>
+                  <button id="pieceBtn" class="pill" style="justify-content: flex-start">
+                    <span id="pieceIcon" style="font-size: 13px">♪</span>
+                    <span id="pieceLabel">Piece</span>
+                  </button>
+                  <button id="midiBtn" class="pill" style="justify-content: flex-start">
+                    <span style="font-size: 13px">♬</span> MIDI
+                  </button>
+                </div>
+              </details>
             </div>
           </div>
 
           <div style="position: relative; background: var(--bg2)">
-            <canvas id="viz" style="display: block; width: 100%; height: 200px"></canvas>
+            <canvas id="viz" style="display: block; width: 100%; height: 96px"></canvas>
+          </div>
+
+          <div style="padding: 14px 18px 4px">
             <div
               style="
-                position: absolute;
-                left: 22px;
-                bottom: 14px;
                 display: flex;
-                gap: 8px;
                 align-items: center;
-                font-family: var(--font-mono);
-                font-size: 12.5px;
-                color: var(--ink3);
-                white-space: nowrap;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 9px;
               "
             >
               <span
-                id="liveDot"
                 style="
-                  display: inline-block;
-                  width: 7px;
-                  height: 7px;
-                  border-radius: 50%;
-                  background: var(--ink3);
-                  transition: background 0.3s;
+                  font-size: 11.5px;
+                  font-weight: 700;
+                  letter-spacing: 0.08em;
+                  text-transform: uppercase;
+                  color: var(--ink3);
                 "
-              ></span>
-              <span id="statusText">paused — press play</span>
-            </div>
-          </div>
-
-          <div style="padding: 20px 22px 6px">
-            <div
-              style="
-                font-size: 12.5px;
-                font-weight: 700;
-                letter-spacing: 0.06em;
-                text-transform: uppercase;
-                color: var(--ink3);
-                margin-bottom: 11px;
-              "
-            >
-              Vibe
+                >Vibe</span
+              >
+              <button id="moreVibesBtn" class="pill" style="padding: 4px 10px; font-size: 12.5px">
+                more ▾
+              </button>
             </div>
             <div
               id="styleRow"
               style="
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
-                gap: 8px;
+                grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+                gap: 6px;
               "
             ></div>
           </div>
@@ -405,10 +361,10 @@
           <div
             id="knobRow"
             style="
-              padding: 18px 22px 8px;
+              padding: 14px 18px 6px;
               display: grid;
-              grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-              gap: 22px;
+              grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+              gap: 16px;
             "
           ></div>
 
@@ -417,25 +373,13 @@
               display: flex;
               align-items: center;
               justify-content: space-between;
-              gap: 16px;
+              gap: 12px;
               flex-wrap: wrap;
-              padding: 8px 22px 22px;
+              padding: 6px 18px 12px;
             "
           >
-            <div
-              id="recipe"
-              style="
-                display: flex;
-                align-items: center;
-                gap: 7px;
-                flex-wrap: wrap;
-                font-family: var(--font-mono);
-                font-size: 12.5px;
-                color: var(--ink2);
-              "
-            ></div>
             <div style="display: flex; align-items: center; gap: 9px">
-              <label for="seedInput" style="font-size: 13.5px; font-weight: 600; color: var(--ink2)"
+              <label for="seedInput" style="font-size: 13px; font-weight: 600; color: var(--ink2)"
                 >seed</label
               >
               <input
@@ -443,10 +387,10 @@
                 type="text"
                 spellcheck="false"
                 style="
-                  width: 130px;
+                  width: 120px;
                   font-family: var(--font-mono);
-                  font-size: 13.5px;
-                  padding: 8px 11px;
+                  font-size: 13px;
+                  padding: 7px 10px;
                   border: 1px solid var(--line);
                   background: var(--bg2);
                   color: var(--ink);
@@ -456,26 +400,26 @@
                 "
               />
             </div>
+            <div
+              id="formStrip"
+              style="
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                flex-wrap: wrap;
+                font-family: var(--font-mono);
+                font-size: 11.5px;
+                color: var(--ink3);
+                min-height: 18px;
+              "
+            ></div>
           </div>
-          <div
-            id="formStrip"
-            style="
-              display: flex;
-              align-items: center;
-              gap: 8px;
-              flex-wrap: wrap;
-              padding: 0 22px 20px;
-              font-family: var(--font-mono);
-              font-size: 12px;
-              color: var(--ink3);
-              min-height: 18px;
-            "
-          ></div>
-          <details id="advanced" style="padding: 0 22px 22px">
+
+          <details id="advanced" style="padding: 0 18px 14px">
             <summary
               style="
                 cursor: pointer;
-                font-size: 13.5px;
+                font-size: 13px;
                 font-weight: 600;
                 color: var(--ink2);
                 user-select: none;
@@ -486,7 +430,20 @@
             </summary>
             <div
               id="advancedBody"
-              style="margin-top: 14px; display: flex; flex-direction: column; gap: 18px"
+              style="margin-top: 12px; display: flex; flex-direction: column; gap: 16px"
+            ></div>
+            <div
+              id="recipe"
+              style="
+                margin-top: 14px;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                flex-wrap: wrap;
+                font-family: var(--font-mono);
+                font-size: 11.5px;
+                color: var(--ink2);
+              "
             ></div>
           </details>
         </div>
@@ -534,7 +491,6 @@
       };
 
       const state = {
-        theme: document.documentElement.getAttribute("data-theme") || "light",
         playing: false,
         style: "peppy",
         seed: 0,
@@ -564,7 +520,6 @@
         raf = 0,
         rebuildT = 0,
         shareT = 0,
-        instT = 0,
         gen = 0, // rebuild generation — guards against overlapping option changes
         formAnchor = 0, // audio time the current engine's form started (section 0)
         lastFormIdx = -1; // last highlighted section (re-render the strip only on change)
@@ -832,25 +787,28 @@
       }
 
       // ---- dynamic UI ----
+      // The vibe grid stays compact: one row of chips by default, all of them when
+      // expanded. Each chip is just the name; the description lives in its tooltip.
+      let vibesExpanded = false;
       function renderStyles() {
         const row = $("styleRow");
         row.innerHTML = "";
-        for (const name of STYLE_NAMES) {
+        const shown = vibesExpanded ? STYLE_NAMES : STYLE_NAMES.slice(0, 5);
+        for (const name of shown) {
           const active = state.style === name;
           const b = document.createElement("button");
-          const base =
-            "display:flex;flex-direction:column;align-items:center;gap:2px;padding:13px 8px;border-radius:13px;cursor:pointer;font-family:inherit;transition:all .18s ease;";
-          b.setAttribute(
-            "style",
-            base +
-              (active
-                ? "background:var(--accent);color:#fff;border:1px solid var(--accent);box-shadow:var(--shadow);"
-                : "background:var(--surface2);color:var(--ink);border:1px solid var(--line);"),
-          );
-          b.innerHTML = `<span style="font-family:var(--font-display);font-weight:700;font-size:16px">${STYLE_META[name].label}</span><span style="font-size:12px;font-weight:500;opacity:.72">${STYLE_META[name].desc}</span>`;
+          b.title = STYLE_META[name].desc;
+          b.className = "pill";
+          b.style.cssText =
+            "justify-content:center;padding:8px 6px;font-size:13px;" +
+            (active
+              ? "background:var(--accent);color:#fff;border-color:var(--accent);"
+              : "");
+          b.textContent = STYLE_META[name].label;
           b.onclick = () => setStyle(name);
           row.appendChild(b);
         }
+        $("moreVibesBtn").textContent = vibesExpanded ? "less ▴" : "more ▾";
       }
       function renderKnobs() {
         const row = $("knobRow");
@@ -1066,43 +1024,53 @@
         $("wavLabel").textContent = "Rendering…";
         $("wavIcon").textContent = "◌";
         try {
+          await new Promise((r) => setTimeout(r, 20)); // let the label paint before the render blocks
           const res = await renderOffline({
             seed: state.seed,
             style: state.style,
             bpm: state.bpm,
             density: state.density / 100,
             swing: state.swing / 100,
-            loops: 2,
+            seconds: 20,
+            lengthBeats: 8 * state.beatsPerBar,
             volume: 0.85,
           });
-          saveWav(res, `ditty-${state.style}-${state.seed}.wav`);
-        } catch (e) {}
-        state.rendering = false;
-        $("wavLabel").textContent = "WAV";
-        $("wavIcon").textContent = "↓";
+          saveWav(res, `unda-${state.style}-${state.seed}.wav`);
+        } catch (err) {
+          flashStatus("WAV render failed");
+        } finally {
+          state.rendering = false;
+          $("wavLabel").textContent = "WAV clip";
+          $("wavIcon").textContent = "↓";
+        }
       }
-      // A complete piece rather than a loop: two passes through the form, then the
-      // closing cadence, laid end to end.
+      // A complete piece rather than a loop: one pass through the form, then the
+      // closing cadence. Capped to the form's first pass so it finishes promptly; the
+      // button reports progress and always resets.
       async function downloadPiece() {
         if (state.rendering) return;
         state.rendering = true;
         $("pieceLabel").textContent = "Composing…";
         $("pieceIcon").textContent = "◌";
         try {
+          await new Promise((r) => setTimeout(r, 20)); // let the label paint before the render blocks
           const res = await renderOffline({
             seed: state.seed,
             style: state.style,
             bpm: state.bpm,
             density: state.density / 100,
             swing: state.swing / 100,
-            passes: 2,
+            passes: 1,
             volume: 0.85,
           });
           saveWav(res, `unda-${state.style}-${state.seed}-piece.wav`);
-        } catch (e) {}
-        state.rendering = false;
-        $("pieceLabel").textContent = "Piece";
-        $("pieceIcon").textContent = "♪";
+        } catch (err) {
+          flashStatus("Piece render failed");
+        } finally {
+          state.rendering = false;
+          $("pieceLabel").textContent = "Piece";
+          $("pieceIcon").textContent = "♪";
+        }
       }
       // The same piece as editable events: one pass through the form as a MIDI file,
       // for a DAW, sequencer or sampler.
@@ -1149,8 +1117,15 @@
       function updateStatus() {
         $("liveDot").style.background = state.playing ? "var(--accent)" : "var(--ink3)";
         $("statusText").textContent = state.playing
-          ? `playing — ${state.style} · seed ${state.seed}`
-          : "paused — press play";
+          ? `playing · ${state.style} · ${state.seed}`
+          : "paused";
+      }
+      let statusT = 0;
+      /** Show a transient message in the status line, then return to the real state. */
+      function flashStatus(message) {
+        $("statusText").textContent = message;
+        clearTimeout(statusT);
+        statusT = setTimeout(updateStatus, 2200);
       }
 
       // ---- visualizer ----
@@ -1269,6 +1244,10 @@
 
         $("playBtn").onclick = togglePlay;
         $("shuffleBtn").onclick = shuffle;
+        $("moreVibesBtn").onclick = () => {
+          vibesExpanded = !vibesExpanded;
+          renderStyles();
+        };
         $("wavBtn").onclick = downloadWav;
         $("pieceBtn").onclick = downloadPiece;
         $("midiBtn").onclick = downloadMidi;

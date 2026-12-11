@@ -22,6 +22,15 @@ export type RenderLength =
   | { loops: number; seconds?: never; passes?: never }
   | { passes: number; seconds?: never; loops?: never };
 
+/** Optional cap on how much music a `seconds` render composes. */
+export interface RenderWindow {
+  /**
+   * Stop composing after this many beats of material. With `seconds`, the requested
+   * duration is clamped to it, so a short preview doesn't compose a whole form.
+   */
+  lengthBeats?: number;
+}
+
 interface RenderBase {
   /** Output sample rate. Default 44100. */
   sampleRate?: number;
@@ -32,7 +41,7 @@ interface RenderBase {
 }
 
 /** Options for {@link renderOffline}: the session knobs + a length (seconds XOR loops). */
-export type RenderOptions = SessionOptions & RenderBase & RenderLength;
+export type RenderOptions = SessionOptions & RenderBase & RenderLength & RenderWindow;
 
 export interface RenderResult {
   readonly sampleRate: number;
@@ -130,6 +139,16 @@ export async function renderOffline(options: RenderOptions): Promise<RenderResul
     seconds = options.seconds;
     if (!(seconds > 0) || !Number.isFinite(seconds)) {
       throw new RangeError(`renderOffline seconds must be a positive number, got ${seconds}`);
+    }
+    // A preview may cap how much music it composes; never ask for more than it renders.
+    if (options.lengthBeats !== undefined) {
+      if (!(options.lengthBeats > 0) || !Number.isFinite(options.lengthBeats)) {
+        throw new RangeError(
+          `renderOffline lengthBeats must be a positive number, got ${options.lengthBeats}`,
+        );
+      }
+      const windowSeconds = (options.lengthBeats * 60) / session.bpm;
+      seconds = Math.min(seconds, windowSeconds);
     }
     // Pull whole loops until they cover `seconds`; bound it so a degenerate session can't spin.
     const cap = Math.ceil(seconds / nominalLoopSeconds) + 4;
