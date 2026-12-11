@@ -1,4 +1,4 @@
-# site — dittyjs.dev landing page
+# site — unda playground
 
 A self-contained static landing page with a live playground that runs the **real
 engine** in the browser.
@@ -11,9 +11,9 @@ playground always reflects the current source.
 
 - **Build it:** `just site` (or `pnpm build:site`) → compiles `src/` and copies the
   ESM build into `site/lib/`.
-- **Post-publish option:** once `@simpllyf/ditty` is on npm, swap the two `import`
+- **Post-publish option:** once `unda` is on npm, swap the two `import`
   lines at the top of `index.html`'s module script to a CDN
-  (`https://esm.sh/@simpllyf/ditty`) to auto-track the released version with no build.
+  (`https://esm.sh/unda`) to auto-track the released version with no build.
 
 ## Local preview
 

@@ -131,75 +131,8 @@
   </head>
   <body>
     <div class="frame">
-      <!-- NAV -->
-      <nav
-        style="
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          flex-wrap: wrap;
-          min-height: 78px;
-          padding: 12px 0;
-        "
-      >
-        <a
-          href="#playground"
-          style="
-            display: flex;
-            align-items: center;
-            gap: 11px;
-            text-decoration: none;
-            color: var(--ink);
-          "
-        >
-          <span
-            aria-hidden="true"
-            style="
-              display: grid;
-              place-items: center;
-              width: 38px;
-              height: 38px;
-              background: var(--surface);
-              border: 1px solid var(--line);
-              border-radius: 11px;
-            "
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"
-                stroke="var(--accent)"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-              <path
-                d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"
-                stroke="var(--accent-ink)"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-              <path
-                d="M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"
-                stroke="var(--ink3)"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-            </svg>
-          </span>
-          <span
-            style="
-              font-family: var(--font-display);
-              font-weight: 700;
-              font-size: 25px;
-              letter-spacing: -0.02em;
-            "
-            >unda</span
-          >
-        </a>
-      </nav>
-
       <!-- PLAYGROUND -->
-      <section id="playground" style="scroll-margin-top: 20px; padding: 34px 0 20px">
+      <section id="playground" style="scroll-margin-top: 20px; padding: 18px 0 20px">
         <div
           style="
             background: var(--surface);
@@ -214,13 +147,55 @@
               display: flex;
               align-items: center;
               justify-content: space-between;
-              gap: 12px;
-              padding: 14px 18px;
+              gap: 10px;
+              padding: 12px 18px;
               border-bottom: 1px solid var(--line);
               flex-wrap: wrap;
             "
           >
-            <div style="display: flex; align-items: center; gap: 11px">
+            <div style="display: flex; align-items: center; gap: 13px; min-width: 0">
+              <a
+                href="#playground"
+                aria-label="unda"
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 7px;
+                  text-decoration: none;
+                  color: var(--ink);
+                "
+              >
+                <svg width="25" height="25" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"
+                    stroke="var(--accent)"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"
+                    stroke="var(--accent-ink)"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"
+                    stroke="var(--ink3)"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <span
+                  style="
+                    font-family: var(--font-display);
+                    font-weight: 800;
+                    font-size: 26px;
+                    letter-spacing: -0.03em;
+                    line-height: 1;
+                  "
+                  >unda</span
+                >
+              </a>
               <button
                 id="playBtn"
                 aria-label="Play or pause"
@@ -228,17 +203,18 @@
                   position: relative;
                   display: grid;
                   place-items: center;
-                  width: 46px;
-                  height: 46px;
+                  width: 42px;
+                  height: 42px;
                   border-radius: 50%;
                   border: none;
                   cursor: pointer;
                   background: var(--accent);
                   color: #fff;
                   box-shadow: var(--shadow);
+                  flex: none;
                 "
               >
-                <span id="playIcon" style="font-size: 18px; line-height: 1; margin-left: 3px"
+                <span id="playIcon" style="font-size: 17px; line-height: 1; margin-left: 3px"
                   >▶</span
                 >
                 <span
@@ -262,6 +238,7 @@
                   font-size: 12.5px;
                   color: var(--ink3);
                   white-space: nowrap;
+                  min-width: 0;
                 "
               >
                 <span
@@ -279,6 +256,10 @@
               </div>
             </div>
             <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap">
+              <button id="composeBtn" class="pill">
+                <span id="composeIcon" style="font-size: 13px">♪</span>
+                <span id="composeLabel">Compose</span>
+              </button>
               <button id="shuffleBtn" class="pill">
                 <span style="font-size: 14px">⤮</span> New
               </button>
@@ -308,10 +289,6 @@
                     <span id="wavIcon" style="font-size: 13px">↓</span>
                     <span id="wavLabel">WAV clip</span>
                   </button>
-                  <button id="pieceBtn" class="pill" style="justify-content: flex-start">
-                    <span id="pieceIcon" style="font-size: 13px">♪</span>
-                    <span id="pieceLabel">Piece</span>
-                  </button>
                   <button id="midiBtn" class="pill" style="justify-content: flex-start">
                     <span style="font-size: 13px">♬</span> MIDI
                   </button>
@@ -322,6 +299,33 @@
 
           <div style="position: relative; background: var(--bg2)">
             <canvas id="viz" style="display: block; width: 100%; height: 96px"></canvas>
+            <div
+              style="
+                position: absolute;
+                right: 8px;
+                bottom: 8px;
+                display: flex;
+                gap: 5px;
+                align-items: center;
+              "
+            >
+              <button
+                id="krillToggleBtn"
+                class="pill"
+                title="Switch between the generative strip and spectrum bars"
+                style="padding: 3px 9px; font-size: 11.5px; background: rgba(6, 19, 29, 0.72)"
+              >
+                strip
+              </button>
+              <button
+                id="krillNextBtn"
+                class="pill"
+                title="Morph to the next krill scene"
+                style="padding: 3px 9px; font-size: 11.5px; background: rgba(6, 19, 29, 0.72)"
+              >
+                next scene
+              </button>
+            </div>
           </div>
 
           <div style="padding: 14px 18px 4px">
@@ -452,8 +456,8 @@
     <script type="module">
       // Engine source = this repo, built into ./lib by `just site` (gitignored).
       // To track a published release instead, import from a CDN, e.g.
-      //   import { createEngine, renderOffline, encodeWav } from "https://esm.sh/@simpllyf/ditty";
-      //   import { makeRng, pickStyle, SCALES, createSession } from "https://esm.sh/@simpllyf/ditty/core";
+      //   import { createEngine, renderOffline, encodeWav } from "https://esm.sh/unda";
+      //   import { makeRng, pickStyle, SCALES, createSession } from "https://esm.sh/unda/core";
       import { createEngine, renderOffline, encodeWav } from "./lib/index.js";
       import {
         makeRng,
@@ -1085,12 +1089,12 @@
       // A complete piece rather than a loop: one pass through the form, then the
       // closing cadence. Capped to the form's first pass so it finishes promptly; the
       // button reports progress and always resets.
-      async function downloadPiece() {
+      async function composePiece() {
         if (state.rendering) return;
         $("exportMenu").open = false;
         state.rendering = true;
-        $("pieceLabel").textContent = "Composing…";
-        $("pieceIcon").textContent = "◌";
+        $("composeLabel").textContent = "Composing…";
+        $("composeIcon").textContent = "◌";
         try {
           await new Promise((r) => setTimeout(r, 20)); // let the label paint before the render blocks
           const res = await renderOffline({
@@ -1101,11 +1105,11 @@
           });
           saveWav(res, `unda-${state.style}-${state.seed}-piece.wav`);
         } catch (err) {
-          flashStatus("Piece render failed");
+          flashStatus("Compose failed");
         } finally {
           state.rendering = false;
-          $("pieceLabel").textContent = "Piece";
-          $("pieceIcon").textContent = "♪";
+          $("composeLabel").textContent = "Compose";
+          $("composeIcon").textContent = "♪";
         }
       }
       // The same piece as editable events: one pass through the form as a MIDI file,
@@ -1199,7 +1203,17 @@
         pending: null,
         lastKind: null,
         palette: null,
-        feat: { rms: 0, low: 0, mid: 0, high: 0, lowOn: 0, midOn: 0, highOn: 0, pulse: 0, tonic: 0 },
+        feat: {
+          rms: 0,
+          low: 0,
+          mid: 0,
+          high: 0,
+          lowOn: 0,
+          midOn: 0,
+          highOn: 0,
+          pulse: 0,
+          tonic: 0,
+        },
         adapt: [1e-3, 1e-3, 1e-3],
         prevLow: 0,
         prevMid: 0,
@@ -1294,7 +1308,7 @@
       }
 
       function krillSeed(seed) {
-        krill.seed = (seed >>> 0) || 1;
+        krill.seed = seed >>> 0 || 1;
         krill.rng = mulberry32(krill.seed);
         krill.palette = krillPalette(krill.rng);
         krill.sceneIndex = 0;
@@ -1341,9 +1355,7 @@
             const target = krillClamp01((acc[i] / Math.max(1, counts[i])) * 2.4);
             const flux = Math.max(0, target - prev[i]);
             krill.adapt[i] = krill.adapt[i] * 0.94 + flux * 0.06;
-            const onset = krillClamp01(
-              (flux - krill.adapt[i] * 1.3) / (krill.adapt[i] * 3 + 1e-4),
-            );
+            const onset = krillClamp01((flux - krill.adapt[i] * 1.3) / (krill.adapt[i] * 3 + 1e-4));
             f[KRILL_BANDS[i] + "On"] = onset;
             f[KRILL_BANDS[i]] = krillLerp(prev[i], target, 1 - Math.exp(-dt * 10));
           }
@@ -1391,7 +1403,7 @@
       }
 
       function krillDraw(ctx, cv) {
-        if (krill.seed !== (state.seed >>> 0)) krillSeed(state.seed);
+        if (krill.seed !== state.seed >>> 0) krillSeed(state.seed);
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const now = performance.now();
         const dt = Math.min(0.05, (now - krill.last) / 1000);
@@ -1583,9 +1595,22 @@
         const cv = $("viz");
         cv.style.cursor = "pointer";
         cv.title = "Click to switch between the generative strip and spectrum bars";
-        cv.addEventListener("click", () => {
+        const syncKrillToggle = () => {
+          $("krillToggleBtn").textContent = krill.active ? "strip" : "bars";
+          cv.title = krill.active
+            ? "Krill strip on — click or the chip to switch to spectrum bars"
+            : "Spectrum bars on — click or the chip to switch back to the krill strip";
+        };
+        const toggleKrill = () => {
           krill.active = !krill.active;
+          syncKrillToggle();
+        };
+        cv.addEventListener("click", toggleKrill);
+        $("krillToggleBtn").addEventListener("click", toggleKrill);
+        $("krillNextBtn").addEventListener("click", () => {
+          if (krill.active && !krill.pending) krill.pending = krillMakeScene();
         });
+        syncKrillToggle();
         krillSeed(state.seed);
         const draw = () => {
           raf = requestAnimationFrame(draw);
@@ -1723,7 +1748,7 @@
           renderStyles();
         };
         $("wavBtn").onclick = downloadWav;
-        $("pieceBtn").onclick = downloadPiece;
+        $("composeBtn").onclick = composePiece;
         $("midiBtn").onclick = downloadMidi;
         $("shareBtn").onclick = shareSeed;
         document.addEventListener("click", (e) => {
@@ -1746,7 +1771,7 @@
           }
         };
 
-        // Pause when the tab/screen is backgrounded. Ditty schedules audio just ahead of
+        // Pause when the tab/screen is backgrounded. unda schedules audio just ahead of
         // the playhead from a JS timer; mobile browsers throttle that timer to ~1 Hz when
         // hidden, which starves the look-ahead and breaks the audio into gaps. Pausing
         // sidesteps it entirely (and matches what users expect of app BGM); we resume only

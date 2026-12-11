@@ -10,7 +10,7 @@ export interface OfflineRenderResult {
   samples: number[];
 }
 
-export interface DittyE2E {
+export interface UndaE2E {
   /** Render `seconds` of the real engine (seeded) through an OfflineAudioContext. */
   renderOffline(seed: number, seconds: number): Promise<OfflineRenderResult>;
   /** Same render, returned as an object URL to a WAV (for ad-hoc auditioning). */
@@ -25,8 +25,8 @@ export interface DittyE2E {
 
 declare global {
   interface Window {
-    ditty: DittyE2E;
-    /** The shipped IIFE global (`dist/ditty.global.js`) — the no-build entry. */
-    Ditty: typeof import("../src/index");
+    unda: UndaE2E;
+    /** The shipped IIFE global (`dist/unda.global.js`) — the no-build entry. */
+    Unda: typeof import("../src/index");
   }
 }

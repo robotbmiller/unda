@@ -17,7 +17,7 @@ for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]
 
 if (offenders.length > 0) {
   process.stderr.write(
-    `@simpllyf/ditty must have zero runtime dependencies, but found:\n` +
+    `unda must have zero runtime dependencies, but found:\n` +
       offenders.map((line) => `  ${line}\n`).join("") +
       `Web Audio is the only runtime dependency allowed.\n`,
   );

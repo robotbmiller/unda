@@ -1,11 +1,11 @@
 /**
- * Pure layer — `@simpllyf/ditty/core`.
+ * Pure layer — `unda/core`.
  *
  * Everything exported here is side-effect-free and runs in plain Node with no
  * `AudioContext`: the seeded PRNG, music theory, the composition pipeline
  * (harmony → melody → arranger → Score), and the instrument/drum patch data.
  * Import this to test, preview, analyze, or build your own playback shell. The
- * audio engine itself lives at `@simpllyf/ditty`.
+ * audio engine itself lives at `unda`.
  */
 export { makeRng } from "./rng";
 export type { Rng } from "./rng";

@@ -1,10 +1,13 @@
 {
-  "name": "@simpllyf/ditty",
+  "name": "unda",
   "version": "0.6.0",
   "description": "Zero-dependency, harmony-led generative music engine for the browser — endless, seamlessly-looping multi-instrument background music, synthesized via the Web Audio API.",
   "type": "module",
   "license": "MIT",
   "author": "Simpllyf",
+  "contributors": [
+    "robotbmiller"
+  ],
   "sideEffects": false,
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -23,8 +26,8 @@
     },
     "./package.json": "./package.json"
   },
-  "unpkg": "./dist/ditty.global.js",
-  "jsdelivr": "./dist/ditty.global.js",
+  "unpkg": "./dist/unda.global.js",
+  "jsdelivr": "./dist/unda.global.js",
   "files": [
     "dist"
   ],
@@ -57,11 +60,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/simpllyf/ditty.git"
+    "url": "git+https://github.com/robotbmiller/unda.git"
   },
-  "homepage": "https://github.com/simpllyf/ditty#readme",
+  "homepage": "https://robotbmiller.github.io/unda/",
   "bugs": {
-    "url": "https://github.com/simpllyf/ditty/issues"
+    "url": "https://github.com/robotbmiller/unda/issues"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

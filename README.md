@@ -1,10 +1,10 @@
-# Ditty
+# unda
 
-[![npm](https://img.shields.io/npm/v/@simpllyf/ditty?color=15a06a&label=npm)](https://www.npmjs.com/package/@simpllyf/ditty) [![license](https://img.shields.io/npm/l/@simpllyf/ditty?color=15a06a)](./LICENSE) ![dependencies](https://img.shields.io/badge/dependencies-0-15a06a) ![types](https://img.shields.io/npm/types/@simpllyf/ditty?color=15a06a)
+[![license](https://img.shields.io/npm/l/unda?color=15a06a)](./LICENSE) ![dependencies](https://img.shields.io/badge/dependencies-0-15a06a)
 
 **A zero-dependency, framework-agnostic generative music engine for the browser.**
 
-Pick a _vibe_, give it a seed, and Ditty arranges endless, non-repetitive
+Pick a _vibe_, give it a seed, and unda arranges endless, non-repetitive
 background music — a lead, bass, pad, arpeggio, and drums that follow the chords —
 all synthesized through the Web Audio API. No audio files, no samples, no
 frameworks. It's coherent and pleasant background music; it won't write you a
@@ -30,15 +30,15 @@ hand-composed signature hook, but it never runs out.
 ## Install
 
 ```sh
-npm install @simpllyf/ditty
+npm install unda
 ```
 
 Or drop it into a page with no build step:
 
 ```html
-<script src="https://unpkg.com/@simpllyf/ditty"></script>
+<script src="https://unpkg.com/unda"></script>
 <script>
-  const engine = Ditty.createEngine({ style: "calm" });
+  const engine = Unda.createEngine({ style: "calm" });
   document.querySelector("button").addEventListener("click", () => engine.start());
 </script>
 ```
@@ -46,7 +46,7 @@ Or drop it into a page with no build step:
 ## Usage
 
 ```ts
-import { createEngine } from "@simpllyf/ditty";
+import { createEngine } from "unda";
 
 const engine = createEngine({
   style: "peppy", // peppy | calm | playful | dreamy | lofi | cinematic | ambient
@@ -84,7 +84,7 @@ separate call rather than an option on `stop()`.
 
 ### Background playback
 
-Ditty _synthesizes_ audio from a JavaScript timer — it doesn't stream a pre-rendered
+unda _synthesizes_ audio from a JavaScript timer — it doesn't stream a pre-rendered
 file the way a music app does. Mobile browsers throttle that timer when the tab is
 hidden or the screen locks, which starves the scheduler and breaks the audio into gaps.
 The engine is deliberately DOM-free, so handle this in your app by pausing while hidden:
@@ -128,7 +128,7 @@ Bake a track offline (faster than realtime) to a stereo WAV — handy for shippi
 loop as an asset:
 
 ```ts
-import { renderOffline, encodeWav } from "@simpllyf/ditty";
+import { renderOffline, encodeWav } from "unda";
 
 // `loops` renders to exact form boundaries (gapless); or pass `seconds`.
 const { sampleRate, channels } = await renderOffline({ style: "dreamy", seed: 7, loops: 4 });
@@ -138,11 +138,11 @@ const wav = encodeWav(channels, sampleRate); // Uint8Array (stereo: channels = [
 ## The pure core
 
 The whole composition pipeline is pure, deterministic, and importable on its own
-at `@simpllyf/ditty/core` — no audio — for tests, previews, or building your own
+at `unda/core` — no audio — for tests, previews, or building your own
 playback layer:
 
 ```ts
-import { createSession, SCALES } from "@simpllyf/ditty/core";
+import { createSession, SCALES } from "unda/core";
 
 const session = createSession({ seed: 1234, style: "cinematic" });
 const score = session.nextScore();
@@ -155,9 +155,9 @@ const score = session.nextScore();
 
 ## Your music is yours
 
-Ditty generates music from **uncopyrightable building blocks** (scales, ragas,
+unda generates music from **uncopyrightable building blocks** (scales, ragas,
 chords, common progressions — all public domain), with no samples and no training
-data. Tracks you generate are yours to use freely, commercial or not. The Ditty
+data. Tracks you generate are yours to use freely, commercial or not. The unda
 **code** is MIT-licensed.
 
 ## License

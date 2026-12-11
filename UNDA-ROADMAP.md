@@ -127,31 +127,31 @@ beluga, …) are deliberately out of scope here and belong in a later
 
 ## Guide research review (the "generative audio laboratory" handoff)
 
-A research handoff proposed expanding Ditty into a local-first generative audio
+A research handoff proposed expanding unda into a local-first generative audio
 laboratory by incrementally integrating: SynthLab (instruments), Tonal (theory),
 Undertone (patterns), Ambient Forge (environmental), Synthlet (worklet DSP), EZ Web Audio
 (granular), Meyda (reactive), Smplr (samples), Tone.js MIDI, Simplex Noise, Soundgineer,
-FaustWasm, Aether and Tone.js. Its spine is right: **Ditty stays the core, one transport,
+FaustWasm, Aether and Tone.js. Its spine is right: **unda stays the core, one transport,
 one AudioContext, typed module interfaces, local-first, incremental versions V0.1–V0.9.**
 My notes on it:
 
 - **Sequencing.** Do **MIDI export** and the **AudioWorklet scheduler** _before_ SynthLab.
   MIDI export is pure and testable in Node, and unlocks every host; the worklet fixes
-  Ditty's documented mobile background-playback gap. SynthLab extraction is the highest-
+  unda's documented mobile background-playback gap. SynthLab extraction is the highest-
   uncertainty item and should not gate the cheap wins.
 - **Prove the seam with something small.** SynthLab is a React/TS workstation, and
   extracting DSP out of a React app is where such projects die. Prove the
   `InstrumentBackend` seam with Smplr or EZ Web Audio first, _then_ bring SynthLab onto a
   seam that already works. Prototype exactly one instrument before broad extraction.
-- **Tonal is partly redundant.** Ditty already has a bespoke, heavily-tested theory layer
-  (scales, ragas, chords, functional progressions). Use Tonal only for what Ditty lacks
+- **Tonal is partly redundant.** unda already has a bespoke, heavily-tested theory layer
+  (scales, ragas, chords, functional progressions). Use Tonal only for what unda lacks
   (chord transformations, voicings), never to replace the working brain.
 - **Dependency rule.** The pure core enforces zero runtime deps in CI, so every library
   above must live in the audio shell or a separate package, never in the pure layer.
 - **Reactive intelligence last.** Meyda feedback loops are the easiest place to get
   runaway gain or unstable modulation; keep the feedback bounded and slow (their V0.7).
 - **Environmental audio.** Check whether Ambient Forge layers are actually needed before
-  adding them; Ditty's noise table plus filters already cover a lot of wind/rain.
+  adding them; unda's noise table plus filters already cover a lot of wind/rain.
 - **Licenses.** Every extracted asset, preset and sample needs its own attribution check.
 
 Net: good document, right spine. Reordered, it becomes: MIDI + worklet scheduler →

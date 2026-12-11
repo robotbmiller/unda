@@ -1,14 +1,14 @@
 /**
- * `@simpllyf/ditty` — the audio engine entry. Construct an engine, start it from
+ * `unda` — the audio engine entry. Construct an engine, start it from
  * a user gesture, and it plays endless, seamlessly-looping generative music.
  *
  * ```ts
- * import { createEngine } from "@simpllyf/ditty";
+ * import { createEngine } from "unda";
  * const engine = createEngine({ style: "calm" });
  * playButton.addEventListener("click", () => engine.start()); // start from a gesture
  * ```
  *
- * The pure composition layer (no Web Audio) is available at `@simpllyf/ditty/core`.
+ * The pure composition layer (no Web Audio) is available at `unda/core`.
  */
 // Audio shell — the realtime engine, the offline renderer, and the Web-Audio
 // port types for bring-your-own-context.
@@ -20,7 +20,7 @@ export type { AudioContextLike } from "./audio/synth";
 
 // A curated slice of the pure brain — the config knobs + the Session/Score types an
 // engine user touches. The FULL pure surface (theory, constraints, all registries)
-// lives at `@simpllyf/ditty/core`; this entry stays a lean, curated slice.
+// lives at `unda/core`; this entry stays a lean, curated slice.
 export { createSession, STREAM_EPOCH } from "./session";
 export type { Session, SessionOptions, SectionView } from "./session";
 // The Score shape an engine user READS from `session.nextScore()`. Composing a Score

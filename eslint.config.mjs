@@ -68,7 +68,7 @@ export default tseslint.config(
   {
     // Pure-brain / thin-shell boundary: the pure layer must never import the
     // Web-Audio shell (src/audio/*). Only the audio shell itself and the engine
-    // entry (src/index.ts) may. This keeps @simpllyf/ditty/core audio-free.
+    // entry (src/index.ts) may. This keeps unda/core audio-free.
     files: ["src/**/*.ts"],
     ignores: ["src/audio/**", "src/index.ts"],
     rules: {

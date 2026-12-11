@@ -1,11 +1,11 @@
-# CLAUDE.md — Ditty Working Agreement
+# CLAUDE.md — unda Working Agreement
 
 ## Project
 
-Ditty is a zero-dependency, framework-agnostic generative music engine for the
+unda is a zero-dependency, framework-agnostic generative music engine for the
 browser: endless, harmony-led, multi-instrument background music — pick a _style_
 and it arranges a lead, bass, pad, arpeggio, and drums that follow the chords —
-all synthesized via the Web Audio API. Published as `@simpllyf/ditty` (OSS, MIT).
+all synthesized via the Web Audio API. Published as `unda` (OSS, MIT).
 Reference consumer is the `learnwithoslo` kids' learning app, but the library is
 standalone.
 
@@ -84,7 +84,7 @@ someone reads the code, long after the change that prompted it.
 ## Stack & commands
 
 - TypeScript, ESM. Build with `tsup` (ESM + `.d.ts` + a minified IIFE global for
-  `<script>` use). Two entries: `@simpllyf/ditty` and `@simpllyf/ditty/core`.
+  `<script>` use). Two entries: `unda` and `unda/core`.
 - pnpm (not npm/yarn), `mise` for the toolchain (`.mise.toml`), `just` as the
   command surface. ESLint flat config + Prettier. Vitest (+ fast-check for
   property tests). Playwright for cross-browser e2e.

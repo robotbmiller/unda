@@ -1,7 +1,7 @@
 /**
  * Browser-side e2e harness (bundled by scripts/build-e2e.mjs, not shipped).
  *
- * Exposes `window.ditty` so the Playwright suite — and ad-hoc listening — can
+ * Exposes `window.unda` so the Playwright suite — and ad-hoc listening — can
  * exercise the REAL Web Audio graph in each browser, dogfooding the library's own
  * `renderOffline` + `encodeWav`:
  *  - `renderOffline` bakes seeded music through an OfflineAudioContext and returns
@@ -12,7 +12,7 @@
  */
 import { createEngine, type EngineAudioContext } from "../src/audio/engine";
 import { encodeWav, renderOffline } from "../src/audio/render";
-import type { DittyE2E, OfflineRenderResult } from "./types";
+import type { UndaE2E, OfflineRenderResult } from "./types";
 
 const STYLE_NAMES = ["peppy", "calm", "playful", "dreamy"] as const;
 
@@ -56,14 +56,14 @@ const smokeEngine = createEngine({
 });
 
 const button = document.createElement("button");
-button.id = "ditty-start";
+button.id = "unda-start";
 button.textContent = "start";
 button.addEventListener("click", () => {
   void smokeEngine.start();
 });
 document.body.appendChild(button);
 
-const api: DittyE2E = {
+const api: UndaE2E = {
   renderOffline: renderStats,
   async renderWavUrl(seed, seconds) {
     const bytes = await wavBytes(seed, seconds);
@@ -79,4 +79,4 @@ const api: DittyE2E = {
   engineState: () => smokeContext.state,
   engineTime: () => smokeContext.currentTime,
 };
-window.ditty = api;
+window.unda = api;

@@ -1,5 +1,5 @@
 // Measures the gzipped weight of the full engine — exactly what a consumer pays
-// when they `import { createEngine } from "@simpllyf/ditty"`. Bundles the real
+// when they `import { createEngine } from "unda"`. Bundles the real
 // `src/index.ts` graph with esbuild (minified, tree-shaken), then gzips it.
 // Self-contained: no prior `tsup` build needed. esbuild is the only dev-only tool
 // involved; gzip comes from node:zlib. We track the trend against a soft ~1 MB
@@ -31,17 +31,17 @@ const gzipped = gzipSync(minified);
 const kb = (bytes) => (bytes / 1024).toFixed(2);
 
 process.stdout.write(
-  `@simpllyf/ditty full engine\n` +
+  `unda full engine\n` +
     `  minified: ${minified.byteLength} bytes (${kb(minified.byteLength)} kB)\n` +
     `  gzipped:  ${gzipped.byteLength} bytes (${kb(gzipped.byteLength)} kB)\n`,
 );
 
 // Soft sanity cap (~1 MB), overridable via env. Not a tight budget — it only
 // trips if the bundle balloons unexpectedly.
-const maxRaw = process.env.DITTY_SIZE_MAX_GZIP_BYTES ?? "1048576";
+const maxRaw = process.env.UNDA_SIZE_MAX_GZIP_BYTES ?? "1048576";
 const max = Number(maxRaw);
 if (!Number.isFinite(max) || max <= 0) {
-  throw new Error(`DITTY_SIZE_MAX_GZIP_BYTES is not a positive number: ${maxRaw}`);
+  throw new Error(`UNDA_SIZE_MAX_GZIP_BYTES is not a positive number: ${maxRaw}`);
 }
 if (gzipped.byteLength > max) {
   process.stderr.write(

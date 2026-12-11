@@ -39,7 +39,7 @@ deps-check:
 # Track the gzipped engine size. Soft cap at 1 MB (a generous ceiling) — the number
 # is informational; we watch the trend rather than fail on a tight byte budget.
 size:
-    DITTY_SIZE_MAX_GZIP_BYTES=1048576 node scripts/measure-size.mjs
+    UNDA_SIZE_MAX_GZIP_BYTES=1048576 node scripts/measure-size.mjs
 
 # Build the browser-side harness the e2e suite injects.
 e2e-build:

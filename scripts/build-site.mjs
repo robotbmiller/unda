@@ -18,7 +18,7 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
 // The ESM entries + their shared chunk(s); skip the IIFE global and sourcemaps.
-const keep = (f) => f.endsWith(".js") && f !== "ditty.global.js" && !f.endsWith(".map");
+const keep = (f) => f.endsWith(".js") && f !== "unda.global.js" && !f.endsWith(".map");
 let n = 0;
 for (const file of readdirSync(DIST)) {
   if (keep(file)) {
