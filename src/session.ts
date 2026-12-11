@@ -15,7 +15,7 @@ import {
 } from "./compose/arranger";
 import { type FormKind, type SectionProfile, buildForm } from "./compose/form";
 import { closingScore } from "./compose/closing";
-import { humanize } from "./compose/humanize";
+import { humanize, type HumanizeProfile } from "./compose/humanize";
 import type { MotifDevelopment } from "./compose/motif";
 import {
   DRUM_KITS,
@@ -118,6 +118,11 @@ export interface SessionOptions {
   evolve?: boolean;
   /** Nudge timing/dynamics off the grid for a human feel (default true). */
   humanize?: boolean;
+  /**
+   * How loose the human feel is: `tight` (studio) · `natural` (default) · `live` ·
+   * `loose` (rehearsal). Only used when `humanize` is on.
+   */
+  humanizeProfile?: HumanizeProfile;
   /** Allow occasional borrowed (non-diatonic) chords in bright-major keys (default true). */
   chromatic?: boolean;
   /** A tempo arc across the piece: speeds up (accelerando) or eases down (ritardando). */
@@ -357,7 +362,7 @@ export function createSession(options: SessionOptions): Session {
       development: section.development, // A states the theme, B develops it, C intensifies it
       voices: mergeVoices(section.voices, options.voices), // section enter/leave ∧ caller toggles
     });
-    return humanizeOn ? humanize(score, humanizeRng) : score;
+    return humanizeOn ? humanize(score, humanizeRng, options.humanizeProfile ?? "natural") : score;
   };
 
   const view = (s: SectionProfile): SectionView => ({

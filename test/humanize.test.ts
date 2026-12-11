@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type Score, arrange } from "../src/compose/arranger";
-import { humanize } from "../src/compose/humanize";
+import { humanize, type HumanizeProfile } from "../src/compose/humanize";
 import { makeRng } from "../src/rng";
 
 const base = (seed = 1) => arrange({ rng: makeRng(seed), bars: 8, beatsPerBar: 4 });
@@ -105,5 +105,56 @@ describe("humanize", () => {
       notes: p.notes.slice(0, 6).map((n) => [r4(n.startBeat), r4(n.velocity)]),
     }));
     expect(compact).toMatchSnapshot();
+  });
+
+  it("profiles run from tight to loose: the spread widens in order", () => {
+    const score = base();
+    const spread = (profile: HumanizeProfile) => {
+      const h = humanize(score, makeRng(11), profile);
+      let worst = 0;
+      score.parts.forEach((part, pi) => {
+        part.notes.forEach((n, ni) => {
+          worst = Math.max(worst, Math.abs(h.parts[pi]!.notes[ni]!.startBeat - n.startBeat));
+        });
+      });
+      return worst;
+    };
+    const tight = spread("tight");
+    const natural = spread("natural");
+    const live = spread("live");
+    const loose = spread("loose");
+    expect(tight).toBeLessThanOrEqual(natural);
+    expect(natural).toBeLessThanOrEqual(live);
+    expect(live).toBeLessThanOrEqual(loose);
+    expect(loose).toBeGreaterThan(tight); // it really does widen
+  });
+
+  it("natural is exactly the old default (no profile changes nothing)", () => {
+    const score = base();
+    expect(humanize(score, makeRng(3), "natural")).toEqual(humanize(score, makeRng(3), {}));
+  });
+
+  it("a profile never retunes: the pitches are identical whatever the feel", () => {
+    const score = base();
+    const freqs = (h: typeof score) => h.parts.flatMap((p) => p.notes.map((n) => n.freq));
+    for (const profile of ["tight", "natural", "live", "loose"] as const) {
+      expect(freqs(humanize(score, makeRng(5), profile))).toEqual(freqs(score));
+    }
+  });
+
+  it("sits ahead when asked, drags back when asked, and stays in-bounds", () => {
+    const score = base();
+    const meanShift = (ahead: number) => {
+      const h = humanize(score, makeRng(6), { timing: 0.01, ahead });
+      const shifts = score.parts.flatMap((part, pi) =>
+        part.notes.map((n, ni) => h.parts[pi]!.notes[ni]!.startBeat - n.startBeat),
+      );
+      return shifts.reduce((a, b) => a + b, 0) / shifts.length;
+    };
+    expect(meanShift(-0.01)).toBeLessThan(0); // plays on top
+    expect(meanShift(0.01)).toBeGreaterThan(0); // settles back
+    for (const n of humanize(score, makeRng(6), "loose").parts.flatMap((p) => p.notes)) {
+      expect(n.startBeat).toBeGreaterThanOrEqual(0);
+    }
   });
 });

@@ -87,6 +87,8 @@ export type {
 export { makeNoiseTable, DEFAULT_NOISE_LENGTH } from "./noise";
 export { STYLES, pickStyle } from "./styles";
 export type { Style, ChosenStyle, StyleName, ScaleKey } from "./styles";
+export { HUMANIZE_PROFILES } from "./compose/humanize";
+export type { HumanizeOptions, HumanizeProfile } from "./compose/humanize";
 export { encodeWav } from "./wav";
 export { scoreToMidi, freqToMidi, PPQ } from "./midi/export";
 export type { MidiExportOptions } from "./midi/export";
