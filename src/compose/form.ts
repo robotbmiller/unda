@@ -386,7 +386,7 @@ function buildSection(label: string, o: FormOptions, kind: FormKind): SectionRec
       bpmScale: 0.96, // bridge eases back a touch
       groove: sparser(o.groove),
       voices: { drums: false }, // drums drop out — an intimate, drumless bridge
-      arpRole: o.rng.pick(["harmony", "counter"]), // two-part bridge: parallel harmony or an antiphonal counter
+      arpRole: o.rng.pick(["harmony", "counter", "echo"]), // two-part bridge: parallel harmony, an antiphonal counter, or a duet echo
       padPattern: "broken", // pad drifts through the chord — gentle bridge movement
       development: o.rng.pick(BRIDGE_DEVELOPMENT),
       range: DEFAULT_RANGE,

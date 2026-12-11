@@ -146,7 +146,7 @@ describe("buildForm", () => {
 
   it("orchestrates the arp per section: A arpeggiates, B is two-part, C doubles", () => {
     const allowed = (label: string) =>
-      label === "A" ? ["arp"] : label === "B" ? ["harmony", "counter"] : ["double"];
+      label === "A" ? ["arp"] : label === "B" ? ["harmony", "counter", "echo"] : ["double"];
     for (let s = 1; s < 30; s++) {
       for (const sec of buildForm({ rng: makeRng(s), ...base, form: "song" }).sections) {
         expect(allowed(sec.label)).toContain(sec.arpRole);
@@ -202,14 +202,14 @@ describe("buildForm", () => {
     expect(seen.size).toBeGreaterThan(1); // the contour genuinely varies across the corpus
   });
 
-  it("orchestrates the bridge as a two-part texture — parallel harmony or an antiphonal counter", () => {
+  it("orchestrates the bridge as a two-part texture: harmony, counter, or a duet echo", () => {
     const bridgeRoles = new Set<string>();
-    for (let s = 1; s < 40; s++) {
+    for (let s = 1; s < 60; s++) {
       for (const sec of buildForm({ rng: makeRng(s), ...base, form: "song" }).sections) {
         if (sec.label === "B") bridgeRoles.add(sec.arpRole);
       }
     }
-    expect([...bridgeRoles].sort()).toEqual(["counter", "harmony"]); // both appear, nothing else
+    expect([...bridgeRoles].sort()).toEqual(["counter", "echo", "harmony"]); // all three, nothing else
   });
 
   it("carries a recurring theme stated within its motif span", () => {

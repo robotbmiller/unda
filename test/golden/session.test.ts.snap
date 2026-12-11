@@ -37,8 +37,8 @@ exports[`createSession > locks the seed→session mapping (golden — pins the s
   "firstFreqs": [
     131,
     196,
+    175,
     196,
-    147,
     262,
     330,
     392,

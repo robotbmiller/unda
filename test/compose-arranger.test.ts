@@ -621,7 +621,8 @@ describe("arrange — golden & validation", () => {
       part(arrange({ rng: makeRng(1), ...o, plan, ...(p ? { bassPattern: p } : {}) }), "bass")!
         .notes;
     expect(bass()).toEqual(bass("rootFifth")); // default is rootFifth
-    expect(bass("rootFifth").length).toBe(8 * 2);
+    // Two notes a bar, plus one approach note into the next bar's chord (none after the last).
+    expect(bass("rootFifth").length).toBe(8 * 3 - 1);
     expect(bass("pulse").length).toBe(8 * 4); // a hit every beat
     expect(bass("walking").length).toBe(8 * 4);
     // One held note per bar, and a second in any bar the harmony divides.

@@ -192,7 +192,7 @@ export const BASS_PATTERNS = ["rootFifth", "walking", "pulse", "sustained"] as c
 export type BassPatternName = (typeof BASS_PATTERNS)[number];
 
 /** What the arp instrument plays — its own arpeggio, or an orchestrated role on the theme. */
-export type ArpRole = "arp" | "double" | "harmony" | "counter";
+export type ArpRole = "arp" | "double" | "harmony" | "counter" | "echo";
 
 /** How the pad voices a chord — held block, broken (staggered), or rhythmic stabs. */
 export type PadPattern = "sustain" | "stabs" | "broken";
@@ -272,6 +272,8 @@ export interface PartContext {
   readonly options: ArrangeOptions;
   readonly plan: HarmonicPlan;
   readonly raga: Scale;
+  /** The harmony parent scale (chords are built from it). */
+  readonly parent: Scale;
   readonly rootMidi: number;
   readonly beatsPerBar: number;
   readonly bars: number;
@@ -454,12 +456,41 @@ function arrangeBass(ctx: PartContext): ScoreNote[] {
       const half = under(barStart + mid);
       const second = bassRng.next() < 0.5 ? half.root : half.fifth;
       const midStart = barStart + mid;
+      // Approach the next bar: on the last half-beat, step into the next chord's root
+      // from a semitone below (the leading tone's pull) instead of holding the old one.
+      // Only under moving harmony: a drone has no chord to approach, and a leading tone
+      // would break its Sa+Pa rule.
+      const nextBar = plan.bars[bar + 1];
+      const approachAt =
+        nextBar && !ctx.options.drone && beatsPerBar >= 2 ? barStart + beatsPerBar - 0.5 : null;
       notes.push({
         startBeat: midStart,
-        durationBeats: fit(midStart, beatsPerBar - mid),
+        // End where the approach begins, so the bass never sounds over itself.
+        durationBeats: fit(
+          midStart,
+          approachAt !== null ? approachAt - midStart : beatsPerBar - mid,
+        ),
         freq: low(second),
         velocity: 0.8,
       });
+      if (approachAt !== null) {
+        // The diatonic step under the target root (a scale tone, never a chromatics
+        // outside the key): find the target's pitch class in the parent scale and step
+        // one scale degree below it.
+        const targetPc = nextBar!.chord.root;
+        const scalePcs = ctx.parent.map((s) => ((s % 12) + 12) % 12);
+        const idx = scalePcs.indexOf(targetPc);
+        const below =
+          idx >= 0
+            ? scalePcs[(idx - 1 + scalePcs.length) % scalePcs.length]!
+            : (targetPc + 11) % 12;
+        notes.push({
+          startBeat: approachAt,
+          durationBeats: fit(approachAt, 0.5),
+          freq: low(below),
+          velocity: 0.62,
+        });
+      }
     } else if (bassPattern === "pulse") {
       for (let b = 0; b < beatsPerBar; b++) {
         const at = barStart + b;
@@ -701,6 +732,51 @@ function arrangeArp(ctx: PartContext): ScoreNote[] {
         velocity: n.velocity * 0.7, // sits just under the lead
       };
     });
+  }
+  if (arpRole === "echo" && ctx.leadMelody.length > 0) {
+    // A duet: the second voice ANSWERS the lead instead of shadowing it. Each phrase
+    // the lead sings is echoed back in the silence that follows it, a third below and
+    // softer — the lead states, the answer repeats. It never sounds over the lead, so
+    // the two trade phrases rather than talking at once.
+    const lead = ctx.leadMelody;
+    const phraseEnds = (i: number) =>
+      i === lead.length - 1 ||
+      lead[i + 1]!.startBeat > lead[i]!.startBeat + lead[i]!.durationBeats + 1e-9;
+    const echo: ScoreNote[] = [];
+    for (let i = 0; i < lead.length; i++) {
+      if (!phraseEnds(i)) continue;
+      // The phrase that just ended, and the gap before the next one.
+      let from = i;
+      while (
+        from > 0 &&
+        lead[from - 1]!.startBeat + lead[from - 1]!.durationBeats >= lead[from]!.startBeat - 1e-9
+      ) {
+        from--;
+      }
+      const phrase = lead.slice(from, i + 1);
+      const next = lead[i + 1];
+      // The answer begins once the phrase's last note has released, so it never sounds
+      // over the lead. It needs room for the whole phrase before the next one starts —
+      // or, after the last phrase, before the loop wraps onto the lead's first note.
+      const echoStart = lead[i]!.startBeat + lead[i]!.durationBeats;
+      const room = (next ? next.startBeat : bars * beatsPerBar + lead[0]!.startBeat) - echoStart;
+      const span = lead[i]!.startBeat + lead[i]!.durationBeats - lead[from]!.startBeat;
+      if (room <= span || span <= 0) continue; // no silence to answer in
+      // The answer must also end inside the section (its last note may not ring past the loop).
+      if (echoStart + span > bars * beatsPerBar - 1e-9) continue;
+      for (const n of phrase) {
+        const at = echoStart + (n.startBeat - lead[from]!.startBeat);
+        echo.push({
+          startBeat: swung(at),
+          durationBeats: fit(at, n.durationBeats * 0.9),
+          freq: degreeToFrequency(raga, thirdBelow(raga, n.degree), rootMidi),
+          velocity: n.velocity * 0.55,
+        });
+      }
+    }
+    // A duet that found nothing to answer keeps the arp's own figure rather than
+    // falling silent on a voice the caller asked to hear.
+    if (echo.length > 0) return echo;
   }
   if (arpRole === "counter") {
     // A true second voice: it ANSWERS the lead. The lead breathes — its rhythm leaves
@@ -951,6 +1027,7 @@ export function arrange(options: ArrangeOptions): Score {
     options,
     plan,
     raga,
+    parent,
     rootMidi,
     beatsPerBar,
     bars,

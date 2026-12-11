@@ -30,7 +30,14 @@ const STYLES: StyleName[] = [
   "jazz",
 ];
 const FORMS: (FormKind | undefined)[] = [undefined, "song", "kriti"];
-const ARP_ROLES: (ArpRole | undefined)[] = [undefined, "arp", "double", "harmony", "counter"];
+const ARP_ROLES: (ArpRole | undefined)[] = [
+  undefined,
+  "arp",
+  "double",
+  "harmony",
+  "counter",
+  "echo",
+];
 const ARCHETYPES: SessionOptions["voices"][] = [
   undefined,
   { drums: false },
@@ -136,11 +143,11 @@ function check(options: SessionOptions, label: string, bad: string[]) {
         fail(`${where} pad lurches — ${(motion / moves).toFixed(2)} semitones per voice`);
     }
 
-    // A voice with its OWN figure needs a recognisable pulse. "double" and "harmony"
-    // deliberately mirror the melody's rhythm, which breathes, so judging them by
+    // A voice with its OWN figure needs a recognisable pulse. "double", "harmony" and
+    // "echo" deliberately mirror the melody's rhythm, which breathes, so judging them by
     // pulse would be judging the melody instead of the arrangement.
     const role = options.arpRole ?? section.arpRole;
-    if (role !== "double" && role !== "harmony") {
+    if (role !== "double" && role !== "harmony" && role !== "echo") {
       const arp = [...(score.parts.find((p) => p.voice === "arp")?.notes ?? [])].sort(
         (a, b) => a.startBeat - b.startBeat,
       );
@@ -214,7 +221,7 @@ describe("every knob, together", () => {
     // "double" and "harmony" follow the lead. With the lead switched off there is no
     // theme to follow, and the arp must keep its own figure rather than fall silent on
     // a voice the caller explicitly asked to hear.
-    for (const arpRole of ["arp", "double", "harmony", "counter"] as const) {
+    for (const arpRole of ["arp", "double", "harmony", "counter", "echo"] as const) {
       const session = createSession({
         seed: 5,
         style: "calm",
