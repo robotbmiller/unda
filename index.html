@@ -1033,6 +1033,7 @@
             swing: state.swing / 100,
             seconds: 20,
             lengthBeats: 8 * state.beatsPerBar,
+            sampleRate: 22050, // half of CD: inaudible here (the synth tops out at 6 kHz), twice as fast
             volume: 0.85,
           });
           saveWav(res, `unda-${state.style}-${state.seed}.wav`);
@@ -1061,6 +1062,7 @@
             density: state.density / 100,
             swing: state.swing / 100,
             passes: 1,
+            sampleRate: 22050, // half of CD: inaudible here (the synth tops out at 6 kHz), twice as fast
             volume: 0.85,
           });
           saveWav(res, `unda-${state.style}-${state.seed}-piece.wav`);
