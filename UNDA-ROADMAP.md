@@ -58,9 +58,11 @@ These all live in the **pure brain** and are testable in Node, upstream-style.
    "baroque chamber" (harpsichord-ish plucks, counterpoint-forward arp roles), "chiptune"
    (square/triangle leads, low-rate noise drums), "jazz trio" (walking bass + ride cymbal
    - ii–V comping), "cinematic drums" (taiko kit).
-2. **New forms.** `FORM_TEMPLATES` currently has song (AABA, ABAB, …) and kriti. Add a
-   **rondo**, **theme-and-variations** (each return develops the motif further), and a
-   **through-composed ambient** form that never returns to A.
+     **Shipped (2eaf783):** gamelan, chiptune and jazz styles; harpsichord, sitar, gamelan
+     and chiptuneLead instruments; slendro, pelog, inScale and hirajoshi scales; a jazz kit.
+2. **New forms.** `FORM_TEMPLATES` has song (AABA, ABAB, …), kriti, and now **rondo**
+   (ABACABA), **theme-and-variations** (ABABCA) and **through-composed** (ABCB).
+   **Shipped (2eaf783).**
 3. **Odd meters and tempo maps.** Talas already give 7-beat cycles; add a first-class
    7/8 Western groove, a 5/4 variant, and section-level accelerando/ritardando
    (currently only a per-section `bpmScale`).
@@ -123,11 +125,45 @@ beluga, …) are deliberately out of scope here and belong in a later
 
 ---
 
+## Guide research review (the "generative audio laboratory" handoff)
+
+A research handoff proposed expanding Ditty into a local-first generative audio
+laboratory by incrementally integrating: SynthLab (instruments), Tonal (theory),
+Undertone (patterns), Ambient Forge (environmental), Synthlet (worklet DSP), EZ Web Audio
+(granular), Meyda (reactive), Smplr (samples), Tone.js MIDI, Simplex Noise, Soundgineer,
+FaustWasm, Aether and Tone.js. Its spine is right: **Ditty stays the core, one transport,
+one AudioContext, typed module interfaces, local-first, incremental versions V0.1–V0.9.**
+My notes on it:
+
+- **Sequencing.** Do **MIDI export** and the **AudioWorklet scheduler** _before_ SynthLab.
+  MIDI export is pure and testable in Node, and unlocks every host; the worklet fixes
+  Ditty's documented mobile background-playback gap. SynthLab extraction is the highest-
+  uncertainty item and should not gate the cheap wins.
+- **Prove the seam with something small.** SynthLab is a React/TS workstation, and
+  extracting DSP out of a React app is where such projects die. Prove the
+  `InstrumentBackend` seam with Smplr or EZ Web Audio first, _then_ bring SynthLab onto a
+  seam that already works. Prototype exactly one instrument before broad extraction.
+- **Tonal is partly redundant.** Ditty already has a bespoke, heavily-tested theory layer
+  (scales, ragas, chords, functional progressions). Use Tonal only for what Ditty lacks
+  (chord transformations, voicings), never to replace the working brain.
+- **Dependency rule.** The pure core enforces zero runtime deps in CI, so every library
+  above must live in the audio shell or a separate package, never in the pure layer.
+- **Reactive intelligence last.** Meyda feedback loops are the easiest place to get
+  runaway gain or unstable modulation; keep the feedback bounded and slow (their V0.7).
+- **Environmental audio.** Check whether Ambient Forge layers are actually needed before
+  adding them; Ditty's noise table plus filters already cover a lot of wind/rain.
+- **Licenses.** Every extracted asset, preset and sample needs its own attribution check.
+
+Net: good document, right spine. Reordered, it becomes: MIDI + worklet scheduler →
+backend seam with a small library → SynthLab instruments → modulation/reactive layers.
+
+---
+
 ## Suggested next three moves
 
-1. **Rebrand + auto-deploy + MIDI export** (Phase 1) — small, and unlocks everything.
-2. **Long-form piece mode** (Phase 2.8) with a real ending, since endless loops are the
+1. **Long-form piece mode** (Phase 2.8) with a real ending, since endless loops are the
    engine's main limitation for rendering finished tracks.
-3. **AudioWorklet scheduler** (Phase 3.1) to fix mobile/background playback properly.
+2. **MIDI export** (Phase 1.3) + **AudioWorklet scheduler** (Phase 3.1) per the Guide review.
+3. **Rebrand + auto-deploy** (Phase 1.1–1.2) once the engine does more than upstream.
 
 Each is independently shippable and leaves the pure core's boundary intact.
