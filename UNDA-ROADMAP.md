@@ -1,9 +1,9 @@
 # unda roadmap
 
 `unda` is a fork of [ditty](https://github.com/simpllyf/ditty) (MIT, v0.6.0 @ `4b9322f`):
-a zero-dependency, harmony-led generative music engine for the browser. This roadmap
-covers (1) making the fork usable, (2) dovetailing it with the other audio projects on
-this machine, and (3) product directions worth building.
+a zero-dependency, harmony-led generative music engine for the browser. This roadmap is
+about growing **unda itself** first: what the engine can become on its own. Dovetailing
+with other projects/services comes later, in `UNDA-INTEGRATIONS.md` if and when wanted.
 
 **Status today**
 
@@ -11,126 +11,123 @@ this machine, and (3) product directions worth building.
 - Playground (live): https://robotbmiller.github.io/unda/ — static site on GitHub Pages,
   engine bundled from this repo's `dist/` by `scripts/build-site.mjs`.
 - Upstream remote: `git remote add upstream https://github.com/simpllyf/ditty.git`
+- Working checkout: `/root/.buddy/work/projects/unda`
 
 ---
 
 ## Guardrails
 
-- **MIT stays.** Keep `LICENSE` and the upstream credit; a fork may rename everything
-  else, but the copyright notice must travel with the code.
-- **Track upstream.** Merge `upstream/main` occasionally; the fork stays useful only if
-  it doesn't rot against 153 commits of upstream polish.
+- **MIT stays.** Keep `LICENSE` and the upstream credit.
+- **Track upstream.** Merge `upstream/main` occasionally so the fork doesn't rot against
+  the 153 upstream commits of polish.
 - **Keep "pure brain, thin shell".** `src/audio/synth.ts` is the only file allowed to
-  touch Web Audio; everything else is pure and runs in Node. Any integration that breaks
-  this boundary should live outside the core.
+  touch Web Audio; everything else is pure and runs in Node.
 - **Decide the dependency rule once.** The core enforces zero runtime deps
-  (`scripts/check-no-deps.mjs`). If unda adopts samplers/SF2/MIDI libs, they belong in
-  separate packages or the audio shell, not the pure layer.
+  (`scripts/check-no-deps.mjs`). Heavy libraries belong in the audio shell or separate
+  packages, never the pure layer.
+- **The engine's own test bar is high** (516 tests, golden snapshots, property tests).
+  New features ship with their invariants.
 
 ---
 
-## Phase 1 — Make it yours (days, not weeks)
+## Phase 1 — Own it (foundation)
 
 1. **Rebrand.** Package name `unda` (or `@robotbmiller/unda`), README, site `<title>` and
    copy. The name means "wave" in Latin; lean into it.
-2. **Pages auto-deploy.** Today `gh-pages` is pushed by hand. Add a GitHub Actions
-   workflow that builds (`tsup` → `build-site.mjs`) and publishes on every push to
-   `main`, so the playground never drifts from the source.
-3. **MIDI export — the single highest-leverage addition.** Add `scoreToMidi(score)` to
-   the pure layer. A `Score` is already Hz + beats + velocity, so:
-   `midiPitch = round(69 + 12·log2(freq/440))`, `ticks = beats × PPQ`.
-   - Unlocks every MIDI host you own: Pagan, Koala, FL Studio, seahorse, any DAW.
-   - Keep it zero-dep (a ~100-line SMF writer) or put `@tonejs/midi` in a separate
-     `unda-midi` package so the core stays clean.
-4. **CLI.** `unda render --style calm --seed 42 --out track.wav` (needs an
-   `OfflineAudioContext` polyfill in Node, e.g. `node-web-audio-api`) and
+2. **Auto-deploy the playground.** Today `gh-pages` is pushed by hand. Add a GitHub
+   Actions workflow that builds (`tsup` → `build-site.mjs`) and publishes on every push
+   to `main`, so the demo never drifts from the source.
+3. **MIDI export from `Score`.** A `Score` is already Hz + beats + velocity:
+   `midiPitch = round(69 + 12·log2(freq/440))`, `ticks = beats × PPQ`. Keep it zero-dep
+   (a small SMF writer) or a separate `unda-midi` package. The single highest-leverage
+   addition: MIDI is the universal handoff to DAWs, sequencers, and samplers.
+4. **Node CLI.** `unda render --style calm --seed 42 --out track.wav` (needs an
+   `OfflineAudioContext` polyfill such as `node-web-audio-api`) and
    `unda midi --seed 42 > track.mid` (pure, no audio needed).
-5. **Publish or vendor.** Either publish to npm under your scope or keep it a private
-   fork; the playground works either way.
+5. **Version + changelog.** Start `0.7.0-unda.0` and an `UNDA-CHANGELOG.md` so fork
+   changes are visible against upstream.
 
 ---
 
-## Phase 2 — The audio constellation
+## Phase 2 — Deepen the music (the engine's own growth)
 
-The projects already on this machine that unda should dovetail with:
+These all live in the **pure brain** and are testable in Node, upstream-style.
 
-| Project | What it is | The seam with unda |
-| --- | --- | --- |
-| **seahorse** (`midi-mcp-server`) | MCP server for AI-driven MIDI composition, runs on Cloudflare Workers, deps: `@tonejs/midi`, `tonal`, `smplr` | Add a `create_music` tool that calls unda's pure brain and returns MIDI + preview. Same TypeScript stack. |
-| **conch** | Procedural SoundFont (SF2) generator (Python + `spessasynth_core`) | Feed its SF2 banks into the browser via `smplr` → unda gets **real instruments** instead of synth patches. |
-| **lyrebird / pagan** | Bridge between Pagan (Android sequencer) and Koala Sampler; MIDI fixture + analysis tooling | unda → MIDI → Pagan for hands-on editing; Pagan WAV → Koala. |
-| **beluga** | Production-card stash for Koala + FL Studio sessions | unda's recipe (style, raga, instruments, groove, bpm, seed) is a ready-made production card. |
-| **roost / eggdrop** | Local preview + temporary public publish | Preview the playground locally, share snapshots during development. |
-
-Services available on this machine right now:
-
-| Service | Status | Best use |
-| --- | --- | --- |
-| GitHub Pages | **live** | the playground |
-| GitHub Actions | available (free) | CI + auto-deploy + scheduled renders |
-| Netlify | authenticated | mirror site / serverless functions |
-| Vercel | authenticated (`robotblz`) | app + serverless API |
-| Cloudflare Workers | CLI installed, **needs `wrangler login`** | remote MCP endpoint / render API |
-| Neon | CLI installed | a "share this track" seed store |
-
-Integration ideas, in order of payoff:
-
-1. **unda as an MCP server** (see Phase 3) or **unda inside seahorse** — one of the two.
-   seahorse already speaks MCP; adding unda's brain gives it endless generative material.
-2. **conch → smplr → unda.** Introduce a one-method `InstrumentBackend` seam in the
-   audio shell (`playNote(patch|sample, note)`) and let a sampler backend load conch's
-   SF2. The pure layer never learns about samples.
-3. **unda → MIDI → Pagan/Koala/FL Studio.** Phase 1's MIDI export is the whole bridge.
-4. **beluga cards from unda recipes.** A `unda card --seed 42` that prints the production
-   card fields beluga expects.
-5. **Neon + serverless "share" links.** Today a track is `seed + style`; a tiny API can
-   store the full option set (and an optional rendered WAV URL) behind a short id, so a
-   shared link reproduces the exact piece.
+1. **More styles and instruments as data.** `STYLES`/`INSTRUMENTS` are registries; new
+   entries auto-join the randomizer. Ideas: "gamelan" (slendro/pelog + metallophones),
+   "baroque chamber" (harpsichord-ish plucks, counterpoint-forward arp roles), "chiptune"
+   (square/triangle leads, low-rate noise drums), "jazz trio" (walking bass + ride cymbal
+   + ii–V comping), "cinematic drums" (taiko kit).
+2. **New forms.** `FORM_TEMPLATES` currently has song (AABA, ABAB, …) and kriti. Add a
+   **rondo**, **theme-and-variations** (each return develops the motif further), and a
+   **through-composed ambient** form that never returns to A.
+3. **Odd meters and tempo maps.** Talas already give 7-beat cycles; add a first-class
+   7/8 Western groove, a 5/4 variant, and section-level accelerando/ritardando
+   (currently only a per-section `bpmScale`).
+4. **More ragas and gamaka.** Extend `SCALES`, `RAGA_PATHS`, `RAGA_KAMPITA`,
+   `RAGA_NYASA`. Add gamaka types beyond slide/shake: *jaru* (glide into a note),
+   *nokku* (a quick touch from below), *odukkal* (a flick back).
+5. **Melodic craft.**
+   - **Call-and-response between voices** beyond the current `counter` arp role.
+   - **Harmonic rhythm variety**: half-bar chords exist; add two-chords-per-beat accent bars.
+   - **Bass lines that outline the progression** (approach notes on the last beat).
+   - **A second lead voice** (a duet), with the arranger handing the theme back and forth.
+6. **Drum depth.** More kits (brush, orchestral timpani, marching snare), ghost notes,
+   groove fills per-section, and a half-time/double-time feel switch.
+7. **Humanization profiles.** A "tight studio" vs "live room" preset; currently one
+   global timing/velocity nudge.
+8. **Long-form composition.** Today a piece loops forever. Add a **piece mode**: an
+   `until`/`finish` API that composes a real ending (`closingScore` already exists) after
+   N passes, useful for rendering complete tracks rather than loops.
+9. **Determinism tooling.** A `verifySeed` command that replays a seed and asserts a
+   Score hash, plus a golden gallery of "known good" seeds for each style.
 
 ---
 
-## Phase 3 — Product directions (ranked by effort/impact)
+## Phase 3 — Deepen the audio (the thin shell's growth)
 
-1. **unda MCP server on Cloudflare Workers.** Tools: `compose_music` (returns MIDI/WAV
-   base64), `list_styles`, `describe_raga`, `render_loop`. Agents (Claude.ai, ChatGPT,
-   Buddy) could then *generate music as a tool call*. This is the AI-native play and the
-   pattern already exists in seahorse.
-2. **Telegram bot.** `/make calm lofi 42` → replies with a WAV. Can run on a free Worker
-   cron or on the phone through the Buddy harness.
-3. **Adaptive game audio.** `setIntensity(0..1)` mapped onto the form's existing
-   `dynamics`/`texture`/`arpRole` fields (`src/compose/form.ts` already builds
-   build/breakdown/pulse textures). Ship a `game` preset.
+1. **AudioWorklet scheduler.** Fixes the README's own known gap: a JS timer gets
+   throttled in hidden tabs/mobile, so background playback breaks. A worklet keeps
+   scheduling on the audio thread and unlocks true background/lock-screen play.
+2. **Instrument backend seam.** A one-method interface in the audio shell
+   (`playNote(patch | sample, note)`) so a sampler backend can plug in without the pure
+   layer ever learning about samples.
+3. **Better synthesis.** Per-instrument waveshaper distortion, stereo reverb (the
+   current reverb is a feedback-delay network), and a modulated delay for chorus/flange
+   on pads.
 4. **Stems export.** `buildLoop` already iterates parts; render each voice to its own
-   channel → a stems ZIP for DAW import.
-5. **Framework bindings.** `useUnda()` React hook and a Svelte store around
-   `createEngine` (start/pause/dispose lifecycle handled).
-6. **"unda radio" site.** Full-page player with style presets, seed sharing, and a
-   now-playing form strip; deploy on Netlify/Vercel.
-7. **Koala/FL export pack.** One ZIP: MIDI + stems WAV + SF2 reference + beluga card.
-8. **Raga explorer.** Visualize scales, arohana/avarohana paths, the drone, and which
-   swaras carry kampita. Educational angle: upstream's reference consumer is a kids'
-   learning app (`learnwithoslo`).
-9. **Discord bot / lo-fi radio.** A 24/7 generated stream as a voice channel bot.
+   channel pair → a stems ZIP, and expose per-voice volume/pan knobs on the engine.
+5. **Live performance knobs.** `setIntensity`, `setDensity`, `setMood` on the engine
+   that remap onto the session's existing fields (`dynamics`, `texture`, `arpRole`)
+   without rebuilding the engine.
+6. **Theme sharing.** Serialize a full piece (options + seed + form) to a compact
+   string for `?t=` share links in the playground.
 
 ---
 
-## Phase 4 — Engine upgrades (deep)
+## Phase 4 — Surfaces (where unda is used)
 
-- **AudioWorklet scheduler** to fix the mobile background-playback limitation (the
-  README's own known gap: a JS timer gets throttled when the tab is hidden).
-- **Sample/SF2 instruments** through the backend seam above (conch).
-- **MIDI input / jam mode.** Let a controller play over the generated bed.
-- **More ragas/styles** as data entries (upstream's registry makes this additive).
-- **Piece-to-piece transitions.** Crossfade between forms instead of a hard rebuild.
-- **Tempo maps / odd meters** beyond the current per-section tempo scaling.
+1. **Framework bindings.** `useUnda()` React hook and a Svelte store around
+   `createEngine` (start/pause/dispose lifecycle handled).
+2. **"unda radio" site.** Full-page player: style presets, seed sharing, now-playing
+   form strip, and a download button.
+3. **unda MCP server.** Tools: `compose_music` (returns MIDI/WAV), `list_styles`,
+   `describe_raga`, `render_loop`. Agents could then generate music as a tool call.
+4. **Telegram bot.** `/make calm lofi 42` → replies with a WAV.
+5. **Game audio preset.** `setIntensity(0..1)` mapped onto the existing form textures
+   (`build`/`breakdown`/`pulse` already exist in `src/compose/form.ts`).
+
+Integrations with the other audio projects on this machine (seahorse, conch, lyrebird,
+beluga, …) are deliberately out of scope here and belong in a later
+`UNDA-INTEGRATIONS.md`.
 
 ---
 
 ## Suggested next three moves
 
-1. **MIDI export + Pages auto-deploy** (Phase 1.2–1.3) — small, unlocks the ecosystem.
-2. **unda MCP server on Workers** (Phase 3.1) after `wrangler login` — the biggest
-   multiplier for how you already use agents.
-3. **conch SF2 → smplr instruments** (Phase 2.2) — the biggest jump in sound quality.
+1. **Rebrand + auto-deploy + MIDI export** (Phase 1) — small, and unlocks everything.
+2. **Long-form piece mode** (Phase 2.8) with a real ending, since endless loops are the
+   engine's main limitation for rendering finished tracks.
+3. **AudioWorklet scheduler** (Phase 3.1) to fix mobile/background playback properly.
 
-Each of these is independently shippable and leaves the pure core untouched.
+Each is independently shippable and leaves the pure core's boundary intact.
