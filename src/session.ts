@@ -346,6 +346,7 @@ export function createSession(options: SessionOptions): Session {
       ...(section.dynamicsTo !== undefined ? { dynamicsTo: section.dynamicsTo } : {}),
       reverbScale: section.reverbScale,
       fill: section.fill,
+      feel: section.feel,
       arpRole: options.arpRole ?? section.arpRole, // arp arpeggiates / harmonises / doubles / counters the theme
       padPattern: section.padPattern, // pad: sustain (A) / broken (B) / stabs (C)
       motif: form.motif, // the recurring theme, stated at the head of every section

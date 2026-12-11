@@ -350,9 +350,14 @@ describe("arrange — voices & registers", () => {
   });
 
   it("uses the accent scheme kick=1 > snare=0.9 > hat=0.45", () => {
+    // Ghost notes are deliberate grace hits (a quiet snare), so read the main hits only.
     const score = arr({ seed: 1 });
     const vels = (d: string) => [
-      ...new Set(score.drums.filter((h) => h.drum === d).map((h) => h.velocity)),
+      ...new Set(
+        score.drums
+          .filter((h) => h.drum === d && !(d === "snare" && h.velocity < 0.5))
+          .map((h) => h.velocity),
+      ),
     ];
     expect(vels("kick")).toEqual([1]);
     expect(vels("snare")).toEqual([0.9]);

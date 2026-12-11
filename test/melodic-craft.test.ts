@@ -87,3 +87,33 @@ describe("bass approach notes", () => {
     expect(approaches).toBeGreaterThan(0);
   });
 });
+
+describe("drum depth", () => {
+  const drumScore = (extra: Record<string, unknown> = {}) =>
+    arrange({ rng: makeRng(2), ...base, ...extra });
+
+  it("adds quiet ghost hits between the main ones, and can be switched off", () => {
+    const withGhosts = drumScore().drums;
+    const without = drumScore({ ghostNotes: false }).drums;
+    const ghosts = withGhosts.filter((h) => h.drum === "snare" && h.velocity < 0.5);
+    expect(ghosts.length).toBeGreaterThan(0);
+    expect(without.some((h) => h.drum === "snare" && h.velocity < 0.5)).toBe(false);
+    // A ghost is a grace, never a strike: far quieter than the backbeat.
+    for (const g of ghosts) expect(g.velocity).toBeLessThan(0.25);
+  });
+
+  it("feels re-time the groove: half back off, double drive on", () => {
+    const count = (feel: "straight" | "half" | "double") =>
+      drumScore({ feel }).drums.filter((h) => h.drum === "hat").length;
+    expect(count("half")).toBeLessThan(count("straight"));
+    expect(count("double")).toBeGreaterThan(count("straight"));
+    // Whatever the feel, every hit stays inside the loop.
+    for (const feel of ["half", "double"] as const) {
+      const score = drumScore({ feel });
+      for (const h of score.drums) {
+        expect(h.startBeat).toBeGreaterThanOrEqual(0);
+        expect(h.startBeat).toBeLessThan(score.lengthBeats);
+      }
+    }
+  });
+});

@@ -121,6 +121,10 @@ export interface ArrangeOptions {
   reverbScale?: number;
   /** End the last bar with a drum fill (a buildup into the next section). Default false. */
   fill?: boolean;
+  /** Add quiet grace hits between the main ones (a played, not programmed, kit). Default true. */
+  ghostNotes?: boolean;
+  /** Warp the groove's time: "half" stretches it, "double" condenses it. Default "straight". */
+  feel?: DrumFeel;
   /** Recurring theme stated at the lead's head (degrees transpose with the key). */
   motif?: readonly MelodyNote[];
   /** Bars the {@link motif} spans. Default 0. */
@@ -190,6 +194,14 @@ export type TextureName = keyof typeof TEXTURES;
 /** Bass rhythm/shape — varies the low-end groove so tracks don't all share one feel. */
 export const BASS_PATTERNS = ["rootFifth", "walking", "pulse", "sustained"] as const;
 export type BassPatternName = (typeof BASS_PATTERNS)[number];
+
+/**
+ * The drum's time feel: the groove as written, stretched to half time (fewer, longer
+ * hits), or condensed to double time (twice as many). Pitch positions are warped;
+ * the bar stays the bar.
+ */
+export const DRUM_FEELS = ["straight", "half", "double"] as const;
+export type DrumFeel = (typeof DRUM_FEELS)[number];
 
 /** What the arp instrument plays — its own arpeggio, or an orchestrated role on the theme. */
 export type ArpRole = "arp" | "double" | "harmony" | "counter" | "echo";
@@ -1047,6 +1059,22 @@ export function arrange(options: ArrangeOptions): Score {
   let drums: DrumHit[] = [];
   if (drumsOn) {
     const g = fitGroove(DRUM_GROOVES[groove], beatsPerBar);
+    const feel = options.feel ?? "straight";
+    // Half time slows the pulse (one backbeat a bar, quarter-note hats); double time
+    // subdivides it (sixteenth hats, a doubled kick). The bar stays the bar.
+    const warp = (drum: DrumName, positions: readonly number[]): number[] => {
+      if (feel === "half") {
+        if (drum === "snare") return [Math.floor(beatsPerBar / 2)]; // one backbeat
+        if (drum === "hat") return positions.filter((p) => Number.isInteger(p)); // quarters
+        return positions.filter((p) => p === 0 || p % 2 === 0); // kick on downbeats
+      }
+      if (feel === "double") {
+        if (drum === "hat") return Array.from({ length: beatsPerBar * 4 }, (_, i) => i / 4); // sixteenths
+        if (drum === "kick") return positions.flatMap((p) => [p, (p + 0.5) % beatsPerBar]);
+        return [...positions];
+      }
+      return [...positions];
+    };
     const lanes: ReadonlyArray<readonly [DrumName, readonly number[], number]> = [
       ["kick", g.kick, 1],
       ["snare", g.snare, 0.9],
@@ -1054,11 +1082,30 @@ export function arrange(options: ArrangeOptions): Score {
     ];
     for (let bar = 0; bar < bars; bar++) {
       for (const [drum, positions, velocity] of lanes) {
-        for (const pos of positions) {
-          const raw = bar * beatsPerBar + pos;
+        for (const p of warp(drum, positions)) {
+          const raw = bar * beatsPerBar + p;
           const beat = drum === "hat" ? swung(raw) : raw;
           if (!active(texture.drums, beat)) continue; // gated out this section
           drums.push({ startBeat: beat, drum, velocity });
+        }
+      }
+    }
+    // Ghost notes: a real drummer's snare doesn't only strike the backbeat. Quiet grace
+    // hits fill some of the sixteenths where nothing else is landing, which is most of
+    // what makes a kit sound played rather than sequenced.
+    if (options.ghostNotes ?? true) {
+      const taken = new Set(drums.map((h) => Math.round(h.startBeat * 4)));
+      const ghostRng = rng.fork();
+      for (let bar = 0; bar < bars; bar++) {
+        for (let s = 0; s < beatsPerBar * 4; s++) {
+          const slot = bar * beatsPerBar * 4 + s;
+          if (taken.has(slot)) continue;
+          if (s % 4 === 0) continue; // never on a beat
+          if (ghostRng.next() > 0.22) continue; // sparse: a grace, not a roll
+          const beat = slot / 4;
+          if (!active(texture.drums, beat)) continue;
+          drums.push({ startBeat: beat, drum: "snare", velocity: 0.12 + ghostRng.next() * 0.08 });
+          taken.add(slot);
         }
       }
     }

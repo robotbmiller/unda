@@ -14,7 +14,14 @@ import type { ContourShape } from "../constraints";
 import type { Rng } from "../rng";
 import { DRUM_GROOVES, type DrumGrooveName, angaStarts, isTala } from "../theory/rhythm";
 import { type RagaPaths, type Scale, droneTones } from "../theory/scales";
-import type { ArpRole, BassPatternName, PadPattern, TextureName, VoiceToggles } from "./arranger";
+import type {
+  ArpRole,
+  BassPatternName,
+  DrumFeel,
+  PadPattern,
+  TextureName,
+  VoiceToggles,
+} from "./arranger";
 import { type HarmonicPlan, generateHarmony } from "./harmony";
 import { type MelodyNote, generateMelody } from "./melody";
 import { type MotifDevelopment, PLAIN_STATEMENT } from "./motif";
@@ -41,6 +48,7 @@ export interface SectionProfile {
   readonly part: string; // what this part is called ("B" / "anupallavi")
   readonly bars: number; // this part's own length — a charanam says more than a refrain
   readonly fill: boolean; // end this section with a drum fill (leads into a part change)
+  readonly feel: DrumFeel; // the drum's time feel (bridge half time, climax double time)
 }
 
 /** The per-label musical recipe, before the per-position `fill` is assigned. */
@@ -309,6 +317,7 @@ function kritiSection(
     bpmScale: 1, // the tala doesn't shift mid-piece
     reverbScale: 1, // a kriti holds one space throughout — no song-like depth arc
     groove: o.groove,
+    feel: "straight" as DrumFeel, // a tala is counted evenly; feel is a Western device
     voices: {}, // the ensemble plays throughout
     padPattern: "sustain" as PadPattern, // a held bed, standing in for the drone
     range: kritiRange(label, o.raga.length),
@@ -385,6 +394,7 @@ function buildSection(label: string, o: FormOptions, kind: FormKind): SectionRec
       reverbScale: REVERB_SPACIOUS, // and set back in a wider space — intimate, drifting
       bpmScale: 0.96, // bridge eases back a touch
       groove: sparser(o.groove),
+      feel: "half", // the bridge drags: half-time drums under the drifting pad
       voices: { drums: false }, // drums drop out — an intimate, drumless bridge
       arpRole: o.rng.pick(["harmony", "counter", "echo"]), // two-part bridge: parallel harmony, an antiphonal counter, or a duet echo
       padPattern: "broken", // pad drifts through the chord — gentle bridge movement
@@ -408,6 +418,7 @@ function buildSection(label: string, o: FormOptions, kind: FormKind): SectionRec
       reverbScale: REVERB_PRESENT, // up front and dry — the peak is in the room with you
       bpmScale: 1.06, // climax pushes ahead
       groove: busier(o.groove),
+      feel: "double", // the climax drives: double-time hats and kick
       voices: {}, // full ensemble
       arpRole: "arp", // a busy running figure — the climax DRIVES (a sparse octave-double read as calmer than home)
       padPattern: "stabs", // pad punches on each beat — drives the climax
@@ -430,6 +441,7 @@ function buildSection(label: string, o: FormOptions, kind: FormKind): SectionRec
     reverbScale: 1, // home — neither pushed back nor forward, the reference depth
     bpmScale: 1, // home tempo
     groove: o.groove, // home groove (the style's pick)
+    feel: "straight", // home keeps the groove's own time
     voices: {}, // full ensemble
     arpRole: "arp", // the arp keeps the running figure — the bed
     padPattern: "sustain", // pad holds the chord — the steady bed

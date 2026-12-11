@@ -11,7 +11,7 @@ exports[`arrange — golden & validation > matches a committed structural golden
       "drum": "kick",
     },
     {
-      "count": 16,
+      "count": 33,
       "drum": "snare",
     },
     {
