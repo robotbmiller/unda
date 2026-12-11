@@ -33,7 +33,7 @@
         --surface2: #0b1b27;
         --ink: #e6f4f8;
         --ink2: #8fb0bf;
-        --ink3: #5b7d8c;
+        --ink3: #7a9eae;
         --line: #16323f;
         --line2: #1f4152;
         --accent: #2fc6c9;
@@ -286,7 +286,7 @@
                 <span id="shareIcon" style="font-size: 13px">↗</span>
                 <span id="shareLabel">Share</span>
               </button>
-              <details style="position: relative">
+              <details id="exportMenu" style="position: relative">
                 <summary class="pill" style="list-style: none; user-select: none">⇩ Export</summary>
                 <div
                   style="
@@ -306,7 +306,7 @@
                 >
                   <button id="wavBtn" class="pill" style="justify-content: flex-start">
                     <span id="wavIcon" style="font-size: 13px">↓</span>
-                    <span id="wavLabel">WAV loop</span>
+                    <span id="wavLabel">WAV clip</span>
                   </button>
                   <button id="pieceBtn" class="pill" style="justify-content: flex-start">
                     <span id="pieceIcon" style="font-size: 13px">♪</span>
@@ -448,6 +448,7 @@
           </details>
         </div>
       </section>
+    </div>
     <script type="module">
       // Engine source = this repo, built into ./lib by `just site` (gitignored).
       // To track a published release instead, import from a CDN, e.g.
@@ -499,7 +500,7 @@
         swing: 14,
         volume: 32,
         rendering: false,
-        form: [], // the piece's sections (for the live form strip)
+        sections: [], // the piece's sections (for the live form strip)
         intro: null, // the one-time opening, played before the form's first pass
         bars: 8,
         beatsPerBar: 4,
@@ -522,6 +523,7 @@
         shareT = 0,
         gen = 0, // rebuild generation — guards against overlapping option changes
         formAnchor = 0, // audio time the current engine's form started (section 0)
+        pausedElapsed = 0, // elapsed seconds accumulated before pause
         lastFormIdx = -1; // last highlighted section (re-render the strip only on change)
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -565,19 +567,17 @@
         { lead: false, drums: false }, // bed: bass + pad + arp (a textural wash)
         { lead: false, pad: false }, // groove: bass + arp + drums (instrumental)
       ];
-      const engineOpts = () => {
+      const sessionOpts = () => {
         const o = {
           seed: state.seed,
           style: state.style,
           bpm: state.bpm,
           density: state.density / 100,
           swing: state.swing / 100,
-          volume: state.volume / 100,
           bars: state.bars,
           evolve: state.evolve,
           humanize: state.humanize,
           chromatic: state.chromatic,
-          audioContext: ensureAudio().ctx,
         };
         if (state.ragaMode) {
           o.ragaMode = true;
@@ -594,6 +594,20 @@
         if (Object.keys(off).length) o.voices = off;
         return o;
       };
+      const engineOpts = () => ({
+        ...sessionOpts(),
+        volume: state.volume / 100,
+        audioContext: ensureAudio().ctx,
+      });
+
+      const formatMeter = (groove, beatsPerBar) =>
+        TALAS.includes(groove)
+          ? `${beatsPerBar}-beat cycle`
+          : groove === "septuple"
+            ? "7/8"
+            : beatsPerBar === 6
+              ? "6/8"
+              : `${beatsPerBar}/4`;
 
       // Rebuilding the engine (any option change needs it) — crossfade so it never
       // hard-cuts: fade the old one out, swap, fade the new one in.
@@ -607,6 +621,11 @@
           } catch (e) {} // ramped (~60 ms) inside the synth
           await wait(130);
           if (myGen !== gen) return; // a newer change superseded this rebuild
+        }
+        // Avoid creating an AudioContext before a user gesture.
+        if (!wasPlaying && !audio) {
+          engine = null;
+          return;
         }
         // Start silent only when we're going to play (so we can fade in); otherwise
         // build at the real volume so a later play() is at the right level.
@@ -623,6 +642,7 @@
             if (myGen !== gen) return;
             next.setVolume(state.volume / 100); // gentle fade-in
             formAnchor = audio.raw.currentTime; // the new form starts at section 0 now
+            pausedElapsed = 0;
             lastFormIdx = -1;
           } catch (e) {}
         }
@@ -665,10 +685,11 @@
         state.bpm = d.bpm;
         state.density = d.density;
         state.swing = d.swing;
-        state.form = d.sections;
+        state.sections = d.sections;
         state.intro = d.intro;
         state.bars = d.bars;
         state.beatsPerBar = d.beatsPerBar;
+        pausedElapsed = 0;
         lastFormIdx = -1;
         renderKnobs();
         renderRecipe(d);
@@ -679,8 +700,9 @@
       function reflectAdvanced() {
         const d = derive(state.seed, state.style);
         state.beatsPerBar = d.beatsPerBar;
-        state.form = d.sections;
+        state.sections = d.sections;
         state.intro = d.intro;
+        pausedElapsed = 0;
         lastFormIdx = -1;
         renderRecipe(d);
         renderFormStrip(state.playing ? lastFormIdx : -1);
@@ -689,7 +711,7 @@
       // The live form strip: section chips (A A B A) with the current one lit, plus
       // a one-line "now" descriptor (part · key shift · arp role).
       function renderFormStrip(curIdx) {
-        const f = state.form;
+        const f = state.sections;
         const el = $("formStrip");
         if (!f || !f.length) {
           el.innerHTML = "";
@@ -762,7 +784,7 @@
         el.innerHTML = `<span>form</span>${chips}${now}`;
       }
       function renderRecipe(d) {
-        const meter = d.beatsPerBar === 6 ? "6/8" : d.beatsPerBar + "/4";
+        const meter = formatMeter(d.groove, d.beatsPerBar);
         const on = (v) => state.voices[v] !== false;
         const rows = [
           ["key", d.key],
@@ -799,11 +821,10 @@
           const b = document.createElement("button");
           b.title = STYLE_META[name].desc;
           b.className = "pill";
+          b.setAttribute("aria-pressed", String(active));
           b.style.cssText =
             "justify-content:center;padding:8px 6px;font-size:13px;" +
-            (active
-              ? "background:var(--accent);color:#fff;border-color:var(--accent);"
-              : "");
+            (active ? "background:var(--accent);color:#fff;border-color:var(--accent);" : "");
           b.textContent = STYLE_META[name].label;
           b.onclick = () => setStyle(name);
           row.appendChild(b);
@@ -815,9 +836,10 @@
         row.innerHTML = "";
         for (const k of KNOBS) {
           const wrap = document.createElement("div");
+          const inputId = `knob-${k.key}`;
           wrap.innerHTML =
-            `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px"><label style="font-size:13.5px;font-weight:600;color:var(--ink2)">${k.label}</label><span data-disp="${k.key}" style="font-family:var(--font-mono);font-size:13px;font-weight:500;color:var(--accent-ink)">${state[k.key]}${k.unit}</span></div>` +
-            `<input data-knob="${k.key}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${state[k.key]}" style="width:100%;accent-color:var(--accent);cursor:pointer;height:22px">`;
+            `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px"><label for="${inputId}" style="font-size:13.5px;font-weight:600;color:var(--ink2)">${k.label}</label><span data-disp="${k.key}" style="font-family:var(--font-mono);font-size:13px;font-weight:500;color:var(--accent-ink)">${state[k.key]}${k.unit}</span></div>` +
+            `<input id="${inputId}" data-knob="${k.key}" aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${state[k.key]}" style="width:100%;accent-color:var(--accent);cursor:pointer;height:22px">`;
           const input = wrap.querySelector("input");
           input.oninput = (e) => setKnob(k, e.target.value, wrap);
           row.appendChild(wrap);
@@ -830,12 +852,7 @@
         const sel =
           "font-family:var(--font-mono);font-size:13px;padding:6px 9px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:8px;cursor:pointer";
         // A tala is named by its cycle, not by a Western time signature.
-        const meterOf = (g) =>
-          TALAS.includes(g)
-            ? `${DRUM_GROOVES[g].beatsPerBar}-beat cycle`
-            : DRUM_GROOVES[g].beatsPerBar === 6
-              ? "6/8"
-              : DRUM_GROOVES[g].beatsPerBar + "/4";
+        const meterOf = (g) => formatMeter(g, DRUM_GROOVES[g].beatsPerBar);
         const grooveOpts = ['<option value="">auto (style picks)</option>']
           .concat(
             Object.keys(DRUM_GROOVES).map(
@@ -948,11 +965,12 @@
           else {
             try {
               await engine.start();
-              formAnchor = audio.raw.currentTime; // (re)start the form clock from this section
+              formAnchor = audio.raw.currentTime - pausedElapsed;
               lastFormIdx = -1;
             } catch (e) {}
           }
         } else {
+          if (audio) pausedElapsed = Math.max(0, audio.raw.currentTime - formAnchor);
           try {
             engine && engine.pause();
           } catch (e) {}
@@ -979,6 +997,7 @@
           drums: true,
           ...pick(VOICE_ARCHETYPES),
         };
+        if (STYLE_NAMES.indexOf(state.style) >= 5) vibesExpanded = true;
         $("seedInput").value = String(state.seed);
         renderStyles(); // highlight the new vibe
         renderAdvanced(); // reflect the rolled groove/bars/contour/arp role/voices in the panel
@@ -1004,33 +1023,51 @@
       }
       function shareSeed() {
         const u = new URL(location.href);
+        u.search = "";
         u.searchParams.set("seed", String(state.seed));
         u.searchParams.set("style", state.style);
-        const done = () => {
-          $("shareLabel").textContent = "Copied!";
-          $("shareIcon").textContent = "✓";
+        u.searchParams.set("bpm", String(state.bpm));
+        u.searchParams.set("density", String(state.density));
+        u.searchParams.set("swing", String(state.swing));
+        if (state.bars !== 8) u.searchParams.set("bars", String(state.bars));
+        if (state.groove) u.searchParams.set("groove", state.groove);
+        if (state.contour) u.searchParams.set("contour", state.contour);
+        if (state.arpRole) u.searchParams.set("arpRole", state.arpRole);
+        if (state.form) u.searchParams.set("form", state.form);
+        for (const k of ADV_TOGGLES) {
+          const def = k === "ragaMode" ? false : true;
+          if (state[k] !== def) u.searchParams.set(k, state[k] ? "1" : "0");
+        }
+        const offVoices = VOICE_LIST.filter((v) => !state.voices[v]);
+        if (offVoices.length) u.searchParams.set("mute", offVoices.join(","));
+        const flash = (label, icon) => {
+          $("shareLabel").textContent = label;
+          $("shareIcon").textContent = icon;
           clearTimeout(shareT);
           shareT = setTimeout(() => {
             $("shareLabel").textContent = "Share";
             $("shareIcon").textContent = "↗";
           }, 1600);
         };
-        if (navigator.clipboard) navigator.clipboard.writeText(u.toString()).then(done, done);
-        else done();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(u.toString()).then(
+            () => flash("Copied!", "✓"),
+            () => flash("Copy failed", "!"),
+          );
+        } else {
+          flash("Copy failed", "!");
+        }
       }
       async function downloadWav() {
         if (state.rendering) return;
+        $("exportMenu").open = false;
         state.rendering = true;
         $("wavLabel").textContent = "Rendering…";
         $("wavIcon").textContent = "◌";
         try {
           await new Promise((r) => setTimeout(r, 20)); // let the label paint before the render blocks
           const res = await renderOffline({
-            seed: state.seed,
-            style: state.style,
-            bpm: state.bpm,
-            density: state.density / 100,
-            swing: state.swing / 100,
+            ...sessionOpts(),
             seconds: 20,
             lengthBeats: 8 * state.beatsPerBar,
             sampleRate: 22050, // half of CD: inaudible here (the synth tops out at 6 kHz), twice as fast
@@ -1050,17 +1087,14 @@
       // button reports progress and always resets.
       async function downloadPiece() {
         if (state.rendering) return;
+        $("exportMenu").open = false;
         state.rendering = true;
         $("pieceLabel").textContent = "Composing…";
         $("pieceIcon").textContent = "◌";
         try {
           await new Promise((r) => setTimeout(r, 20)); // let the label paint before the render blocks
           const res = await renderOffline({
-            seed: state.seed,
-            style: state.style,
-            bpm: state.bpm,
-            density: state.density / 100,
-            swing: state.swing / 100,
+            ...sessionOpts(),
             passes: 1,
             sampleRate: 22050, // half of CD: inaudible here (the synth tops out at 6 kHz), twice as fast
             volume: 0.85,
@@ -1077,14 +1111,33 @@
       // The same piece as editable events: one pass through the form as a MIDI file,
       // for a DAW, sequencer or sampler.
       function downloadMidi() {
-        const session = createSession({
-          seed: state.seed,
-          style: state.style,
-          bpm: state.bpm,
-          density: state.density / 100,
-          swing: state.swing / 100,
-        });
-        const bytes = scoreToMidi(session.nextScore());
+        $("exportMenu").open = false;
+        const session = createSession(sessionOpts());
+        const scores = session.piece(1);
+        const byVoice = new Map();
+        const drums = [];
+        let cursor = 0;
+        for (const s of scores) {
+          for (const part of s.parts) {
+            let list = byVoice.get(part.voice);
+            if (!list) {
+              list = [];
+              byVoice.set(part.voice, list);
+            }
+            for (const n of part.notes) list.push({ ...n, startBeat: n.startBeat + cursor });
+          }
+          for (const h of s.drums) drums.push({ ...h, startBeat: h.startBeat + cursor });
+          cursor += s.lengthBeats;
+        }
+        const first = scores[0];
+        const combined = {
+          bpm: first ? first.bpm : state.bpm,
+          beatsPerBar: first ? first.beatsPerBar : state.beatsPerBar,
+          lengthBeats: cursor,
+          parts: [...byVoice.entries()].map(([voice, notes]) => ({ voice, notes })),
+          drums,
+        };
+        const bytes = scoreToMidi(combined);
         const blob = new Blob([bytes], { type: "audio/midi" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -1130,6 +1183,390 @@
         statusT = setTimeout(updateStatus, 2200);
       }
 
+      // ---- krill: the generative strip ----
+      // A seeded scene grammar (ridges / chladni / filaments / strings / spectrogram)
+      // that always looks different, seeded off the track seed so a shared link
+      // reproduces the same look. Reacts to the live analyser; click the strip to
+      // toggle back to plain spectrum bars.
+      const krill = {
+        active: true,
+        seed: 0,
+        rng: null,
+        scene: null,
+        sceneIndex: 0,
+        sceneAge: 0,
+        fade: 1,
+        pending: null,
+        lastKind: null,
+        palette: null,
+        feat: { rms: 0, low: 0, mid: 0, high: 0, lowOn: 0, midOn: 0, highOn: 0, pulse: 0, tonic: 0 },
+        adapt: [1e-3, 1e-3, 1e-3],
+        prevLow: 0,
+        prevMid: 0,
+        prevHigh: 0,
+        chroma: new Float32Array(12),
+        last: 0,
+      };
+      const KRILL_KINDS = ["ridges", "chladni", "filaments", "strings", "spectrogram"];
+      const KRILL_BANDS = ["low", "mid", "high"];
+      const krillLerp = (a, b, t) => a + (b - a) * t;
+      const krillArr = (n, f) => Array.from({ length: n }, f);
+      const krillClamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+      function mulberry32(a) {
+        return function () {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function hexToRgb(hex) {
+        const m = /^#?([0-9a-f]{6})$/i.exec((hex || "").trim());
+        if (!m) return [0.2, 0.7, 0.8];
+        const v = parseInt(m[1], 16);
+        return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+      }
+
+      // The strip palette comes from the page's own theme colours, so krill looks
+      // like unda rather than importing its own palette.
+      function krillPalette(r) {
+        const mix = r();
+        return {
+          bg: cssVar("--bg2") || "#0a1c29",
+          a: cssVar("--accent"),
+          b: mix < 0.5 ? cssVar("--gold") : cssVar("--coral"),
+          c: mix < 0.5 ? cssVar("--coral") : cssVar("--gold"),
+        };
+      }
+
+      function krillMakeScene() {
+        const r = mulberry32((krill.seed ^ Math.imul(krill.sceneIndex + 1, 0x9e3779b9)) >>> 0);
+        krill.sceneIndex++;
+        const pool = KRILL_KINDS.filter((k) => k !== krill.lastKind);
+        const kind = pool[Math.floor(r() * pool.length)];
+        krill.lastKind = kind;
+        const p = { life: 15 + r() * 12 };
+        if (kind === "ridges") {
+          p.n = 2 + Math.floor(r() * 4);
+          p.f1 = krillArr(p.n, () => 1 + Math.floor(r() * 3));
+          p.f2 = krillArr(p.n, () => 1 + Math.floor(r() * 4));
+          p.f3 = krillArr(p.n, () => 1 + Math.floor(r() * 5));
+          p.s1 = krillArr(p.n, () => (r() * 2 - 1) * 0.9);
+          p.s2 = krillArr(p.n, () => (r() * 2 - 1) * 0.9);
+          p.s3 = krillArr(p.n, () => (r() * 2 - 1) * 0.9);
+          p.ph = krillArr(p.n, () => r() * Math.PI * 2);
+          p.a = krillArr(p.n, () => 6 + r() * 26);
+          p.b = krillArr(p.n, () => 6 + r() * 26);
+          p.c = krillArr(p.n, () => 4 + r() * 18);
+          p.lw = krillArr(p.n, () => 1 + r() * 1.6);
+        } else if (kind === "chladni") {
+          p.count = 2 + Math.floor(r() * 2);
+          p.m = krillArr(p.count, () => 2 + Math.floor(r() * 5));
+          p.n2 = krillArr(p.count, () => 2 + Math.floor(r() * 7));
+          p.amp = krillArr(p.count, () => 0.5 + r() * 0.9);
+          p.dp = krillArr(p.count, () => (r() * 2 - 1) * 0.5);
+          p.dq = krillArr(p.count, () => (r() * 2 - 1) * 0.5);
+          p.gamma = 1.4 + r() * 2.2;
+        } else if (kind === "filaments") {
+          p.count = 120 + Math.floor(r() * 100);
+          p.kx = 0.6 + r() * 1.8;
+          p.ky = 0.6 + r() * 1.8;
+          p.tx = 0.3 + r() * 0.7;
+          p.ty = 0.3 + r() * 0.7;
+          p.speed = 0.7 + r() * 1.2;
+          p.rseed = Math.floor(r() * 0xffffffff);
+        } else if (kind === "strings") {
+          p.count = 5 + Math.floor(r() * 8);
+          p.decay = 1.6 + r() * 2.4;
+          p.items = krillArr(p.count, () => ({
+            x: 0.04 + r() * 0.92,
+            m: 2 + Math.floor(r() * 4),
+            band: Math.floor(r() * 3),
+            phase: r() * Math.PI * 2,
+            speed: 2 + r() * 4,
+            amp: 0,
+          }));
+        }
+        return { kind, params: p };
+      }
+
+      function krillSeed(seed) {
+        krill.seed = (seed >>> 0) || 1;
+        krill.rng = mulberry32(krill.seed);
+        krill.palette = krillPalette(krill.rng);
+        krill.sceneIndex = 0;
+        krill.sceneAge = 0;
+        krill.lastKind = null;
+        krill.scene = krillMakeScene();
+        krill.pending = null;
+        krill.fade = 1;
+        krill.last = performance.now();
+      }
+
+      function krillFeatures(dt, playing) {
+        const f = krill.feat;
+        if (playing) {
+          audio.analyser.getByteFrequencyData(freq);
+          const n = freq.length;
+          const binHz = audio.raw.sampleRate / 2 / n;
+          const acc = [0, 0, 0];
+          const counts = [0, 0, 0];
+          let sum = 0;
+          krill.chroma.fill(0);
+          for (let i = 1; i < n; i++) {
+            const hz = i * binHz;
+            const m = freq[i] / 255;
+            sum += m * m;
+            if (hz < 250) {
+              acc[0] += m;
+              counts[0]++;
+            } else if (hz < 2000) {
+              acc[1] += m;
+              counts[1]++;
+            } else if (hz < 8000) {
+              acc[2] += m;
+              counts[2]++;
+            }
+            if (hz > 60 && hz < 4000 && m > 0.04) {
+              const pc = ((Math.round(69 + 12 * Math.log2(hz / 440)) % 12) + 12) % 12;
+              krill.chroma[pc] += m;
+            }
+          }
+          f.rms = krillClamp01(Math.sqrt(sum / n) * 1.6);
+          const prev = [krill.prevLow, krill.prevMid, krill.prevHigh];
+          for (let i = 0; i < 3; i++) {
+            const target = krillClamp01((acc[i] / Math.max(1, counts[i])) * 2.4);
+            const flux = Math.max(0, target - prev[i]);
+            krill.adapt[i] = krill.adapt[i] * 0.94 + flux * 0.06;
+            const onset = krillClamp01(
+              (flux - krill.adapt[i] * 1.3) / (krill.adapt[i] * 3 + 1e-4),
+            );
+            f[KRILL_BANDS[i] + "On"] = onset;
+            f[KRILL_BANDS[i]] = krillLerp(prev[i], target, 1 - Math.exp(-dt * 10));
+          }
+          krill.prevLow = f.low;
+          krill.prevMid = f.mid;
+          krill.prevHigh = f.high;
+          let maxC = 1e-6;
+          let tonic = 0;
+          for (let i = 0; i < 12; i++) {
+            if (krill.chroma[i] > maxC) {
+              maxC = krill.chroma[i];
+              tonic = i;
+            }
+          }
+          f.tonic = tonic;
+          f.pulse = krillClamp01(f.lowOn * 0.7 + f.midOn * 0.4 + f.rms * 0.5);
+        } else {
+          const t = performance.now() / 1000;
+          f.rms = 0.1 + 0.05 * Math.sin(t * 0.8);
+          f.low = 0.3 + 0.2 * Math.sin(t * 0.5);
+          f.mid = 0.24 + 0.14 * Math.sin(t * 0.7 + 1);
+          f.high = 0.14 + 0.1 * Math.sin(t * 1.1 + 2);
+          f.lowOn = Math.max(0, Math.sin(t * 1.3)) * 0.5;
+          f.midOn = Math.max(0, Math.sin(t * 1.7 + 1)) * 0.4;
+          f.highOn = Math.max(0, Math.sin(t * 2.1 + 2)) * 0.3;
+          f.pulse = Math.max(0, Math.sin(t * 1.3)) * 0.5;
+        }
+      }
+
+      function krillUpdateScene(dt) {
+        krill.sceneAge += dt;
+        if (!krill.pending && krill.sceneAge > krill.scene.params.life)
+          krill.pending = krillMakeScene();
+        if (krill.pending) {
+          krill.fade -= dt / 0.45;
+          if (krill.fade <= 0) {
+            krill.scene = krill.pending;
+            krill.pending = null;
+            krill.fade = 0;
+            krill.sceneAge = 0;
+          }
+        } else if (krill.fade < 1) {
+          krill.fade = Math.min(1, krill.fade + dt / 0.45);
+        }
+      }
+
+      function krillDraw(ctx, cv) {
+        if (krill.seed !== (state.seed >>> 0)) krillSeed(state.seed);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - krill.last) / 1000);
+        krill.last = now;
+        const playing = Boolean(state.playing && audio);
+        krillFeatures(dt, playing);
+        krillUpdateScene(dt);
+        const f = krill.feat;
+        const pal = krill.palette;
+        const w = cv.clientWidth;
+        const h = cv.clientHeight;
+        const time = now / 1000;
+        const A = krillClamp01(krill.fade);
+        const s = krill.scene;
+        const p = s.params;
+
+        ctx.save();
+        if (s.kind === "filaments") {
+          if (!p.parts) {
+            const r = mulberry32(p.rseed);
+            p.parts = krillArr(p.count, () => ({ x: r() * w, y: r() * h, c: r() < 0.5 ? 0 : 1 }));
+          }
+          ctx.fillStyle = pal.bg;
+          ctx.globalAlpha = 0.16;
+          ctx.fillRect(0, 0, w, h);
+          ctx.globalAlpha = 1;
+          const speed = (0.6 + f.rms * 3 + f.pulse * 2.5) * p.speed;
+          const paths = [new Path2D(), new Path2D()];
+          for (const q of p.parts) {
+            const a =
+              Math.sin(q.x * p.kx * 0.01 + time * p.tx) +
+              Math.cos(q.y * p.ky * 0.01 - time * p.ty) +
+              Math.PI;
+            const nx = q.x + Math.cos(a) * speed * dt * 60;
+            const ny = q.y + Math.sin(a) * speed * dt * 60;
+            paths[q.c].moveTo(q.x, q.y);
+            paths[q.c].lineTo(nx, ny);
+            q.x = nx < -4 ? w + 4 : nx > w + 4 ? -4 : nx;
+            q.y = ny < -4 ? h + 4 : ny > h + 4 ? -4 : ny;
+          }
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = pal.a;
+          ctx.globalAlpha = 0.16;
+          ctx.stroke(paths[0]);
+          ctx.strokeStyle = pal.b;
+          ctx.stroke(paths[1]);
+          ctx.restore();
+          return;
+        }
+
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = A;
+
+        if (s.kind === "ridges") {
+          for (let i = 0; i < p.n; i++) {
+            const base = h * (0.22 + (0.56 * i) / Math.max(1, p.n - 1));
+            ctx.beginPath();
+            for (let x = 0; x <= w; x += 3) {
+              const u = x / w;
+              let y = base;
+              y -= f.low * p.a[i] * Math.sin(u * p.f1[i] * Math.PI * 2 + time * p.s1[i]);
+              y -= f.mid * p.b[i] * Math.sin(u * p.f2[i] * Math.PI * 2 - time * p.s2[i] + p.ph[i]);
+              y -= f.high * p.c[i] * Math.sin(u * p.f3[i] * Math.PI * 2 + time * p.s3[i]);
+              y -= f.rms * 16;
+              y = y < 2 ? 2 : y > h - 2 ? h - 2 : y;
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = [pal.a, pal.b, pal.c][i % 3];
+            ctx.globalAlpha = A * 0.45;
+            ctx.lineWidth = p.lw[i];
+            ctx.stroke();
+          }
+        } else if (s.kind === "chladni") {
+          const cw = Math.max(48, Math.floor((w * dpr) / 4));
+          const ch = Math.max(20, Math.floor((h * dpr) / 3));
+          if (!s.off || s.off.width !== cw || s.off.height !== ch) {
+            s.off = document.createElement("canvas");
+            s.off.width = cw;
+            s.off.height = ch;
+            s.octx = s.off.getContext("2d");
+            s.img = s.octx.createImageData(cw, ch);
+          }
+          const data = s.img.data;
+          const colA = hexToRgb(pal.a);
+          const colB = hexToRgb(pal.b);
+          const glow = 0.2 + f.mid * 1.1 + f.rms * 0.7;
+          let k = 0;
+          for (let y = 0; y < ch; y++) {
+            for (let x = 0; x < cw; x++) {
+              let v = 0;
+              for (let i = 0; i < p.count; i++) {
+                v +=
+                  p.amp[i] *
+                  Math.sin((p.m[i] * Math.PI * x) / cw + time * p.dp[i]) *
+                  Math.sin((p.n2[i] * Math.PI * y) / ch + time * p.dq[i]);
+              }
+              const nodal = Math.exp(-Math.abs(v) * p.gamma);
+              const t = krillClamp01((v + 1) / 2);
+              data[k++] = krillLerp(colA[0], colB[0], t) * nodal * glow;
+              data[k++] = krillLerp(colA[1], colB[1], t) * nodal * glow;
+              data[k++] = krillLerp(colA[2], colB[2], t) * nodal * glow;
+              data[k++] = 255;
+            }
+          }
+          s.octx.putImageData(s.img, 0, 0);
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(s.off, 0, 0, w, h);
+        } else if (s.kind === "strings") {
+          const onsets = [f.lowOn, f.midOn, f.highOn];
+          for (const it of p.items) {
+            if (onsets[it.band] > 0.2) it.amp = Math.min(1, it.amp + onsets[it.band] * 0.8);
+            it.amp *= Math.exp(-dt * p.decay);
+            const x = it.x * w;
+            ctx.beginPath();
+            const steps = 24;
+            for (let i = 0; i <= steps; i++) {
+              const u = i / steps;
+              const off =
+                it.amp * 16 * Math.sin(it.m * Math.PI * u) * Math.sin(it.phase + time * it.speed);
+              if (i === 0) ctx.moveTo(x + off, u * h);
+              else ctx.lineTo(x + off, u * h);
+            }
+            ctx.strokeStyle = [pal.a, pal.b, pal.c][it.band];
+            ctx.globalAlpha = A * (0.2 + it.amp * 0.7);
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+          }
+        } else if (s.kind === "spectrogram") {
+          const pw = Math.max(2, Math.floor(w * dpr));
+          const ph = Math.max(2, Math.floor(h * dpr));
+          if (!s.a || s.a.width !== pw || s.a.height !== ph) {
+            s.a = document.createElement("canvas");
+            s.a.width = pw;
+            s.a.height = ph;
+            s.b = document.createElement("canvas");
+            s.b.width = pw;
+            s.b.height = ph;
+            s.ac = s.a.getContext("2d");
+            s.bc = s.b.getContext("2d");
+            s.ac.fillStyle = pal.bg;
+            s.ac.fillRect(0, 0, pw, ph);
+            s.bc.fillStyle = pal.bg;
+            s.bc.fillRect(0, 0, pw, ph);
+          }
+          const col = Math.max(2, Math.round(pw / 220));
+          s.bc.globalCompositeOperation = "copy";
+          s.bc.drawImage(s.a, -col, 0);
+          s.bc.globalCompositeOperation = "source-over";
+          const x = pw - col;
+          const bands = [f.low, f.mid, f.high];
+          const colors = [pal.a, pal.b, pal.c];
+          for (let i = 0; i < 3; i++) {
+            const zone = ph / 3;
+            const y = ph - (i + 1) * zone;
+            s.bc.fillStyle = colors[i];
+            s.bc.globalAlpha = 0.08 + krillClamp01(bands[i]) * 0.85;
+            s.bc.fillRect(x, y, col, zone);
+          }
+          s.bc.globalAlpha = 0.8;
+          s.bc.fillStyle = pal.c;
+          s.bc.fillRect(x, 0, col, Math.max(2, ph * 0.08));
+          s.bc.globalAlpha = 1;
+          ctx.drawImage(s.b, 0, 0, w, h);
+          const ta = s.a;
+          s.a = s.b;
+          s.b = ta;
+          const tc = s.ac;
+          s.ac = s.bc;
+          s.bc = tc;
+        }
+        ctx.restore();
+      }
+
       // ---- visualizer ----
       const cssVar = (n) =>
         getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#15A06A";
@@ -1144,15 +1581,21 @@
       }
       function startViz() {
         const cv = $("viz");
+        cv.style.cursor = "pointer";
+        cv.title = "Click to switch between the generative strip and spectrum bars";
+        cv.addEventListener("click", () => {
+          krill.active = !krill.active;
+        });
+        krillSeed(state.seed);
         const draw = () => {
           raf = requestAnimationFrame(draw);
           // Live form-strip highlight: which section is playing now (by elapsed audio time).
-          if (state.playing && audio && state.form.length) {
+          if (state.playing && audio && state.sections.length) {
             // Sections carry their own length AND tempo — a kriti's charanam runs half
             // again as long — so walk their real durations instead of one fixed stride.
             const spanOf = (s) =>
               ((s.bars ?? state.bars) * state.beatsPerBar * 60) / (s.bpm || state.bpm);
-            const spans = state.form.map(spanOf);
+            const spans = state.sections.map(spanOf);
             const formSeconds = spans.reduce((a, b) => a + b, 0);
             // The intro is played once, before the cycle — so it shifts the whole
             // timeline rather than repeating with it.
@@ -1182,6 +1625,10 @@
             cv.height = h * dpr;
           }
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          if (krill.active) {
+            krillDraw(ctx, cv);
+            return;
+          }
           ctx.clearRect(0, 0, w, h);
           const accent = cssVar("--accent"),
             coral = cssVar("--coral"),
@@ -1234,15 +1681,40 @@
         if (!Number.isFinite(seed)) seed = (Math.random() * 0xffffffff) >>> 0;
         state.style = style;
         state.seed = seed >>> 0;
+        if (STYLE_NAMES.indexOf(state.style) >= 5) vibesExpanded = true;
+        const bars = parseInt(params.get("bars"), 10);
+        if ([4, 8, 12, 16].includes(bars)) state.bars = bars;
+        const groove = params.get("groove");
+        if (groove && Object.hasOwn(DRUM_GROOVES, groove)) state.groove = groove;
+        const contour = params.get("contour");
+        if (["arch", "rising", "falling", "flat"].includes(contour)) state.contour = contour;
+        const arpRole = params.get("arpRole");
+        if (["arp", "double", "harmony", "counter"].includes(arpRole)) state.arpRole = arpRole;
+        const form = params.get("form");
+        if (form === "song" || form === "kriti") state.form = form;
+        for (const k of ADV_TOGGLES) {
+          const v = params.get(k);
+          if (v === "1" || v === "0") state[k] = v === "1";
+        }
+        const mute = params.get("mute");
+        if (mute) {
+          for (const v of mute.split(",")) if (VOICE_LIST.includes(v)) state.voices[v] = false;
+        }
 
         $("seedInput").value = String(state.seed);
         renderStyles();
         applyDerived();
+        const bpm = parseInt(params.get("bpm"), 10);
+        if (Number.isFinite(bpm) && bpm >= 50 && bpm <= 170) state.bpm = bpm;
+        const density = parseInt(params.get("density"), 10);
+        if (Number.isFinite(density) && density >= 0 && density <= 100) state.density = density;
+        const swing = parseInt(params.get("swing"), 10);
+        if (Number.isFinite(swing) && swing >= 0 && swing <= 100) state.swing = swing;
+        renderKnobs();
         renderAdvanced();
         updatePlay();
         updateStatus();
         startViz();
-        buildEngine(false);
 
         $("playBtn").onclick = togglePlay;
         $("shuffleBtn").onclick = shuffle;
@@ -1254,6 +1726,17 @@
         $("pieceBtn").onclick = downloadPiece;
         $("midiBtn").onclick = downloadMidi;
         $("shareBtn").onclick = shareSeed;
+        document.addEventListener("click", (e) => {
+          const menu = $("exportMenu");
+          if (menu.open && !menu.contains(e.target)) menu.open = false;
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.code !== "Space" || e.repeat) return;
+          const tag = (e.target && e.target.tagName) || "";
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+          e.preventDefault();
+          togglePlay();
+        });
         $("seedInput").onchange = (e) => commitSeed(e.target.value.trim());
         $("seedInput").onkeydown = (e) => {
           if (e.key === "Enter") {
