@@ -33,7 +33,7 @@
         --surface2: #0b1b27;
         --ink: #e6f4f8;
         --ink2: #8fb0bf;
-        --ink3: #5b7d8c;
+        --ink3: #7a9eae;
         --line: #16323f;
         --line2: #1f4152;
         --accent: #2fc6c9;
@@ -286,7 +286,7 @@
                 <span id="shareIcon" style="font-size: 13px">↗</span>
                 <span id="shareLabel">Share</span>
               </button>
-              <details style="position: relative">
+              <details id="exportMenu" style="position: relative">
                 <summary class="pill" style="list-style: none; user-select: none">⇩ Export</summary>
                 <div
                   style="
@@ -306,7 +306,7 @@
                 >
                   <button id="wavBtn" class="pill" style="justify-content: flex-start">
                     <span id="wavIcon" style="font-size: 13px">↓</span>
-                    <span id="wavLabel">WAV loop</span>
+                    <span id="wavLabel">WAV clip</span>
                   </button>
                   <button id="pieceBtn" class="pill" style="justify-content: flex-start">
                     <span id="pieceIcon" style="font-size: 13px">♪</span>
@@ -448,6 +448,7 @@
           </details>
         </div>
       </section>
+    </div>
     <script type="module">
       // Engine source = this repo, built into ./lib by `just site` (gitignored).
       // To track a published release instead, import from a CDN, e.g.
@@ -499,7 +500,7 @@
         swing: 14,
         volume: 32,
         rendering: false,
-        form: [], // the piece's sections (for the live form strip)
+        sections: [], // the piece's sections (for the live form strip)
         intro: null, // the one-time opening, played before the form's first pass
         bars: 8,
         beatsPerBar: 4,
@@ -522,6 +523,7 @@
         shareT = 0,
         gen = 0, // rebuild generation — guards against overlapping option changes
         formAnchor = 0, // audio time the current engine's form started (section 0)
+        pausedElapsed = 0, // elapsed seconds accumulated before pause
         lastFormIdx = -1; // last highlighted section (re-render the strip only on change)
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -565,19 +567,17 @@
         { lead: false, drums: false }, // bed: bass + pad + arp (a textural wash)
         { lead: false, pad: false }, // groove: bass + arp + drums (instrumental)
       ];
-      const engineOpts = () => {
+      const sessionOpts = () => {
         const o = {
           seed: state.seed,
           style: state.style,
           bpm: state.bpm,
           density: state.density / 100,
           swing: state.swing / 100,
-          volume: state.volume / 100,
           bars: state.bars,
           evolve: state.evolve,
           humanize: state.humanize,
           chromatic: state.chromatic,
-          audioContext: ensureAudio().ctx,
         };
         if (state.ragaMode) {
           o.ragaMode = true;
@@ -594,6 +594,20 @@
         if (Object.keys(off).length) o.voices = off;
         return o;
       };
+      const engineOpts = () => ({
+        ...sessionOpts(),
+        volume: state.volume / 100,
+        audioContext: ensureAudio().ctx,
+      });
+
+      const formatMeter = (groove, beatsPerBar) =>
+        TALAS.includes(groove)
+          ? `${beatsPerBar}-beat cycle`
+          : groove === "septuple"
+            ? "7/8"
+            : beatsPerBar === 6
+              ? "6/8"
+              : `${beatsPerBar}/4`;
 
       // Rebuilding the engine (any option change needs it) — crossfade so it never
       // hard-cuts: fade the old one out, swap, fade the new one in.
@@ -607,6 +621,11 @@
           } catch (e) {} // ramped (~60 ms) inside the synth
           await wait(130);
           if (myGen !== gen) return; // a newer change superseded this rebuild
+        }
+        // Avoid creating an AudioContext before a user gesture.
+        if (!wasPlaying && !audio) {
+          engine = null;
+          return;
         }
         // Start silent only when we're going to play (so we can fade in); otherwise
         // build at the real volume so a later play() is at the right level.
@@ -623,6 +642,7 @@
             if (myGen !== gen) return;
             next.setVolume(state.volume / 100); // gentle fade-in
             formAnchor = audio.raw.currentTime; // the new form starts at section 0 now
+            pausedElapsed = 0;
             lastFormIdx = -1;
           } catch (e) {}
         }
@@ -665,10 +685,11 @@
         state.bpm = d.bpm;
         state.density = d.density;
         state.swing = d.swing;
-        state.form = d.sections;
+        state.sections = d.sections;
         state.intro = d.intro;
         state.bars = d.bars;
         state.beatsPerBar = d.beatsPerBar;
+        pausedElapsed = 0;
         lastFormIdx = -1;
         renderKnobs();
         renderRecipe(d);
@@ -679,8 +700,9 @@
       function reflectAdvanced() {
         const d = derive(state.seed, state.style);
         state.beatsPerBar = d.beatsPerBar;
-        state.form = d.sections;
+        state.sections = d.sections;
         state.intro = d.intro;
+        pausedElapsed = 0;
         lastFormIdx = -1;
         renderRecipe(d);
         renderFormStrip(state.playing ? lastFormIdx : -1);
@@ -689,7 +711,7 @@
       // The live form strip: section chips (A A B A) with the current one lit, plus
       // a one-line "now" descriptor (part · key shift · arp role).
       function renderFormStrip(curIdx) {
-        const f = state.form;
+        const f = state.sections;
         const el = $("formStrip");
         if (!f || !f.length) {
           el.innerHTML = "";
@@ -762,7 +784,7 @@
         el.innerHTML = `<span>form</span>${chips}${now}`;
       }
       function renderRecipe(d) {
-        const meter = d.beatsPerBar === 6 ? "6/8" : d.beatsPerBar + "/4";
+        const meter = formatMeter(d.groove, d.beatsPerBar);
         const on = (v) => state.voices[v] !== false;
         const rows = [
           ["key", d.key],
@@ -799,11 +821,10 @@
           const b = document.createElement("button");
           b.title = STYLE_META[name].desc;
           b.className = "pill";
+          b.setAttribute("aria-pressed", String(active));
           b.style.cssText =
             "justify-content:center;padding:8px 6px;font-size:13px;" +
-            (active
-              ? "background:var(--accent);color:#fff;border-color:var(--accent);"
-              : "");
+            (active ? "background:var(--accent);color:#fff;border-color:var(--accent);" : "");
           b.textContent = STYLE_META[name].label;
           b.onclick = () => setStyle(name);
           row.appendChild(b);
@@ -815,9 +836,10 @@
         row.innerHTML = "";
         for (const k of KNOBS) {
           const wrap = document.createElement("div");
+          const inputId = `knob-${k.key}`;
           wrap.innerHTML =
-            `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px"><label style="font-size:13.5px;font-weight:600;color:var(--ink2)">${k.label}</label><span data-disp="${k.key}" style="font-family:var(--font-mono);font-size:13px;font-weight:500;color:var(--accent-ink)">${state[k.key]}${k.unit}</span></div>` +
-            `<input data-knob="${k.key}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${state[k.key]}" style="width:100%;accent-color:var(--accent);cursor:pointer;height:22px">`;
+            `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px"><label for="${inputId}" style="font-size:13.5px;font-weight:600;color:var(--ink2)">${k.label}</label><span data-disp="${k.key}" style="font-family:var(--font-mono);font-size:13px;font-weight:500;color:var(--accent-ink)">${state[k.key]}${k.unit}</span></div>` +
+            `<input id="${inputId}" data-knob="${k.key}" aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${state[k.key]}" style="width:100%;accent-color:var(--accent);cursor:pointer;height:22px">`;
           const input = wrap.querySelector("input");
           input.oninput = (e) => setKnob(k, e.target.value, wrap);
           row.appendChild(wrap);
@@ -830,12 +852,7 @@
         const sel =
           "font-family:var(--font-mono);font-size:13px;padding:6px 9px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:8px;cursor:pointer";
         // A tala is named by its cycle, not by a Western time signature.
-        const meterOf = (g) =>
-          TALAS.includes(g)
-            ? `${DRUM_GROOVES[g].beatsPerBar}-beat cycle`
-            : DRUM_GROOVES[g].beatsPerBar === 6
-              ? "6/8"
-              : DRUM_GROOVES[g].beatsPerBar + "/4";
+        const meterOf = (g) => formatMeter(g, DRUM_GROOVES[g].beatsPerBar);
         const grooveOpts = ['<option value="">auto (style picks)</option>']
           .concat(
             Object.keys(DRUM_GROOVES).map(
@@ -948,11 +965,12 @@
           else {
             try {
               await engine.start();
-              formAnchor = audio.raw.currentTime; // (re)start the form clock from this section
+              formAnchor = audio.raw.currentTime - pausedElapsed;
               lastFormIdx = -1;
             } catch (e) {}
           }
         } else {
+          if (audio) pausedElapsed = Math.max(0, audio.raw.currentTime - formAnchor);
           try {
             engine && engine.pause();
           } catch (e) {}
@@ -979,6 +997,7 @@
           drums: true,
           ...pick(VOICE_ARCHETYPES),
         };
+        if (STYLE_NAMES.indexOf(state.style) >= 5) vibesExpanded = true;
         $("seedInput").value = String(state.seed);
         renderStyles(); // highlight the new vibe
         renderAdvanced(); // reflect the rolled groove/bars/contour/arp role/voices in the panel
@@ -1004,33 +1023,51 @@
       }
       function shareSeed() {
         const u = new URL(location.href);
+        u.search = "";
         u.searchParams.set("seed", String(state.seed));
         u.searchParams.set("style", state.style);
-        const done = () => {
-          $("shareLabel").textContent = "Copied!";
-          $("shareIcon").textContent = "✓";
+        u.searchParams.set("bpm", String(state.bpm));
+        u.searchParams.set("density", String(state.density));
+        u.searchParams.set("swing", String(state.swing));
+        if (state.bars !== 8) u.searchParams.set("bars", String(state.bars));
+        if (state.groove) u.searchParams.set("groove", state.groove);
+        if (state.contour) u.searchParams.set("contour", state.contour);
+        if (state.arpRole) u.searchParams.set("arpRole", state.arpRole);
+        if (state.form) u.searchParams.set("form", state.form);
+        for (const k of ADV_TOGGLES) {
+          const def = k === "ragaMode" ? false : true;
+          if (state[k] !== def) u.searchParams.set(k, state[k] ? "1" : "0");
+        }
+        const offVoices = VOICE_LIST.filter((v) => !state.voices[v]);
+        if (offVoices.length) u.searchParams.set("mute", offVoices.join(","));
+        const flash = (label, icon) => {
+          $("shareLabel").textContent = label;
+          $("shareIcon").textContent = icon;
           clearTimeout(shareT);
           shareT = setTimeout(() => {
             $("shareLabel").textContent = "Share";
             $("shareIcon").textContent = "↗";
           }, 1600);
         };
-        if (navigator.clipboard) navigator.clipboard.writeText(u.toString()).then(done, done);
-        else done();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(u.toString()).then(
+            () => flash("Copied!", "✓"),
+            () => flash("Copy failed", "!"),
+          );
+        } else {
+          flash("Copy failed", "!");
+        }
       }
       async function downloadWav() {
         if (state.rendering) return;
+        $("exportMenu").open = false;
         state.rendering = true;
         $("wavLabel").textContent = "Rendering…";
         $("wavIcon").textContent = "◌";
         try {
           await new Promise((r) => setTimeout(r, 20)); // let the label paint before the render blocks
           const res = await renderOffline({
-            seed: state.seed,
-            style: state.style,
-            bpm: state.bpm,
-            density: state.density / 100,
-            swing: state.swing / 100,
+            ...sessionOpts(),
             seconds: 20,
             lengthBeats: 8 * state.beatsPerBar,
             sampleRate: 22050, // half of CD: inaudible here (the synth tops out at 6 kHz), twice as fast
@@ -1050,17 +1087,14 @@
       // button reports progress and always resets.
       async function downloadPiece() {
         if (state.rendering) return;
+        $("exportMenu").open = false;
         state.rendering = true;
         $("pieceLabel").textContent = "Composing…";
         $("pieceIcon").textContent = "◌";
         try {
           await new Promise((r) => setTimeout(r, 20)); // let the label paint before the render blocks
           const res = await renderOffline({
-            seed: state.seed,
-            style: state.style,
-            bpm: state.bpm,
-            density: state.density / 100,
-            swing: state.swing / 100,
+            ...sessionOpts(),
             passes: 1,
             sampleRate: 22050, // half of CD: inaudible here (the synth tops out at 6 kHz), twice as fast
             volume: 0.85,
@@ -1077,14 +1111,33 @@
       // The same piece as editable events: one pass through the form as a MIDI file,
       // for a DAW, sequencer or sampler.
       function downloadMidi() {
-        const session = createSession({
-          seed: state.seed,
-          style: state.style,
-          bpm: state.bpm,
-          density: state.density / 100,
-          swing: state.swing / 100,
-        });
-        const bytes = scoreToMidi(session.nextScore());
+        $("exportMenu").open = false;
+        const session = createSession(sessionOpts());
+        const scores = session.piece(1);
+        const byVoice = new Map();
+        const drums = [];
+        let cursor = 0;
+        for (const s of scores) {
+          for (const part of s.parts) {
+            let list = byVoice.get(part.voice);
+            if (!list) {
+              list = [];
+              byVoice.set(part.voice, list);
+            }
+            for (const n of part.notes) list.push({ ...n, startBeat: n.startBeat + cursor });
+          }
+          for (const h of s.drums) drums.push({ ...h, startBeat: h.startBeat + cursor });
+          cursor += s.lengthBeats;
+        }
+        const first = scores[0];
+        const combined = {
+          bpm: first ? first.bpm : state.bpm,
+          beatsPerBar: first ? first.beatsPerBar : state.beatsPerBar,
+          lengthBeats: cursor,
+          parts: [...byVoice.entries()].map(([voice, notes]) => ({ voice, notes })),
+          drums,
+        };
+        const bytes = scoreToMidi(combined);
         const blob = new Blob([bytes], { type: "audio/midi" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -1147,12 +1200,12 @@
         const draw = () => {
           raf = requestAnimationFrame(draw);
           // Live form-strip highlight: which section is playing now (by elapsed audio time).
-          if (state.playing && audio && state.form.length) {
+          if (state.playing && audio && state.sections.length) {
             // Sections carry their own length AND tempo — a kriti's charanam runs half
             // again as long — so walk their real durations instead of one fixed stride.
             const spanOf = (s) =>
               ((s.bars ?? state.bars) * state.beatsPerBar * 60) / (s.bpm || state.bpm);
-            const spans = state.form.map(spanOf);
+            const spans = state.sections.map(spanOf);
             const formSeconds = spans.reduce((a, b) => a + b, 0);
             // The intro is played once, before the cycle — so it shifts the whole
             // timeline rather than repeating with it.
@@ -1234,15 +1287,40 @@
         if (!Number.isFinite(seed)) seed = (Math.random() * 0xffffffff) >>> 0;
         state.style = style;
         state.seed = seed >>> 0;
+        if (STYLE_NAMES.indexOf(state.style) >= 5) vibesExpanded = true;
+        const bars = parseInt(params.get("bars"), 10);
+        if ([4, 8, 12, 16].includes(bars)) state.bars = bars;
+        const groove = params.get("groove");
+        if (groove && Object.hasOwn(DRUM_GROOVES, groove)) state.groove = groove;
+        const contour = params.get("contour");
+        if (["arch", "rising", "falling", "flat"].includes(contour)) state.contour = contour;
+        const arpRole = params.get("arpRole");
+        if (["arp", "double", "harmony", "counter"].includes(arpRole)) state.arpRole = arpRole;
+        const form = params.get("form");
+        if (form === "song" || form === "kriti") state.form = form;
+        for (const k of ADV_TOGGLES) {
+          const v = params.get(k);
+          if (v === "1" || v === "0") state[k] = v === "1";
+        }
+        const mute = params.get("mute");
+        if (mute) {
+          for (const v of mute.split(",")) if (VOICE_LIST.includes(v)) state.voices[v] = false;
+        }
 
         $("seedInput").value = String(state.seed);
         renderStyles();
         applyDerived();
+        const bpm = parseInt(params.get("bpm"), 10);
+        if (Number.isFinite(bpm) && bpm >= 50 && bpm <= 170) state.bpm = bpm;
+        const density = parseInt(params.get("density"), 10);
+        if (Number.isFinite(density) && density >= 0 && density <= 100) state.density = density;
+        const swing = parseInt(params.get("swing"), 10);
+        if (Number.isFinite(swing) && swing >= 0 && swing <= 100) state.swing = swing;
+        renderKnobs();
         renderAdvanced();
         updatePlay();
         updateStatus();
         startViz();
-        buildEngine(false);
 
         $("playBtn").onclick = togglePlay;
         $("shuffleBtn").onclick = shuffle;
@@ -1254,6 +1332,17 @@
         $("pieceBtn").onclick = downloadPiece;
         $("midiBtn").onclick = downloadMidi;
         $("shareBtn").onclick = shareSeed;
+        document.addEventListener("click", (e) => {
+          const menu = $("exportMenu");
+          if (menu.open && !menu.contains(e.target)) menu.open = false;
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.code !== "Space" || e.repeat) return;
+          const tag = (e.target && e.target.tagName) || "";
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+          e.preventDefault();
+          togglePlay();
+        });
         $("seedInput").onchange = (e) => commitSeed(e.target.value.trim());
         $("seedInput").onkeydown = (e) => {
           if (e.key === "Enter") {

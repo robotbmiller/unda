@@ -75,7 +75,7 @@ export function humanize(
     })),
   }));
   const drums = score.drums.map((h) => ({
-    startBeat: Math.min(len - 1e-6, Math.max(0, h.startBeat + nudge(maxTiming))),
+    startBeat: Math.min(len - 1e-6, Math.max(0, h.startBeat + nudge(maxTiming) + ahead)),
     drum: h.drum,
     velocity: swingVelocity(h.velocity),
   }));

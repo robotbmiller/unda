@@ -98,7 +98,9 @@ function readTracks(bytes: Uint8Array): {
   if (headerLength > 6) r.skip(headerLength - 6);
 
   let bpm = 120;
+  let seenTempo = false;
   let beatsPerBar = 4;
+  let seenTimeSig = false;
   const tracks: RawTrack[] = [];
   for (let t = 0; t < trackCount; t++) {
     if (r.text(4) !== "MTrk") throw new RangeError("midiToScore: expected an MTrk chunk");
@@ -122,12 +124,19 @@ function readTracks(bytes: Uint8Array): {
         const len = r.vlq();
         if (type === 0x51 && len === 3) {
           const us = (r.u8() << 16) | (r.u8() << 8) | r.u8();
-          if (us > 0) bpm = 60_000_000 / us;
+          if (us > 0 && !seenTempo) {
+            bpm = 60_000_000 / us;
+            seenTempo = true;
+          }
           continue;
         }
         if (type === 0x58 && len >= 2) {
-          beatsPerBar = r.u8();
+          const numerator = r.u8();
           r.skip(len - 1);
+          if (!seenTimeSig) {
+            beatsPerBar = numerator;
+            seenTimeSig = true;
+          }
           continue;
         }
         r.skip(len);
@@ -174,31 +183,46 @@ function readTracks(bytes: Uint8Array): {
 export function midiToSketch(bytes: Uint8Array): MidiSketch {
   const { division, tracks, bpm, beatsPerBar } = readTracks(bytes);
   const perBeat = division;
-  const sketchTracks: SketchTrack[] = tracks.map((track, i) => {
-    const isDrums = track.notes.some((n) => n.channel === 9);
-    // Pair each note-on with the note-off that ends it. At the same tick an off comes
-    // before an on, so a repeated note doesn't swallow its own successor.
-    const sorted = [...track.notes].sort((a, b) => a.tick - b.tick || Number(a.on) - Number(b.on));
-    const notes: SketchNote[] = [];
-    const sounding = new Map<string, RawNote>();
-    for (const n of sorted) {
-      const key = `${n.channel}:${n.pitch}`;
-      if (n.on) {
-        sounding.set(key, n);
-        continue;
-      }
-      const prev = sounding.get(key);
-      if (prev) {
-        notes.push(toSketchNote(prev, n.tick, perBeat, isDrums));
-        sounding.delete(key);
-      }
+  const sketchTracks: SketchTrack[] = [];
+  tracks.forEach((track, i) => {
+    // Group notes by channel so format-0 files mixing melody and ch10 drums split cleanly.
+    const byChannel = new Map<number, RawNote[]>();
+    for (const n of track.notes) {
+      const list = byChannel.get(n.channel);
+      if (list) list.push(n);
+      else byChannel.set(n.channel, [n]);
     }
-    // Anything still sounding runs for a quarter note by default.
-    for (const prev of sounding.values()) {
-      notes.push(toSketchNote(prev, prev.tick + perBeat, perBeat, isDrums));
+    const channels = [...byChannel.keys()].sort((a, b) => a - b);
+    const multi = channels.length > 1;
+    for (const channel of channels) {
+      const isDrums = channel === 9;
+      // Pair each note-on with the note-off that ends it. At the same tick an off comes
+      // before an on, so a repeated note doesn't swallow its own successor.
+      const sorted = [...byChannel.get(channel)!].sort(
+        (a, b) => a.tick - b.tick || Number(a.on) - Number(b.on),
+      );
+      const notes: SketchNote[] = [];
+      const sounding = new Map<string, RawNote>();
+      for (const n of sorted) {
+        const key = `${n.channel}:${n.pitch}`;
+        if (n.on) {
+          sounding.set(key, n);
+          continue;
+        }
+        const prev = sounding.get(key);
+        if (prev) {
+          notes.push(toSketchNote(prev, n.tick, perBeat, isDrums));
+          sounding.delete(key);
+        }
+      }
+      // Anything still sounding runs for a quarter note by default.
+      for (const prev of sounding.values()) {
+        notes.push(toSketchNote(prev, prev.tick + perBeat, perBeat, isDrums));
+      }
+      notes.sort((a, b) => a.startBeat - b.startBeat);
+      const name = multi ? `track ${i + 1} (ch ${channel + 1})` : `track ${i + 1}`;
+      sketchTracks.push({ name, channel, isDrums, notes });
     }
-    notes.sort((a, b) => a.startBeat - b.startBeat);
-    return { name: `track ${i + 1}`, channel: track.notes[0]?.channel ?? 0, isDrums, notes };
   });
   // Keep only tracks that carry something.
   const nonEmpty = sketchTracks.filter((t) => t.notes.length > 0);
