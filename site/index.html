@@ -551,6 +551,26 @@
                 <span id="wavIcon" style="font-size: 13px">↓</span> <span id="wavLabel">WAV</span>
               </button>
               <button
+                id="pieceBtn"
+                style="
+                  display: inline-flex;
+                  align-items: center;
+                  gap: 8px;
+                  border: 1px solid var(--line);
+                  background: var(--surface2);
+                  color: var(--ink);
+                  font-weight: 600;
+                  font-size: 14px;
+                  padding: 9px 14px;
+                  border-radius: 10px;
+                  cursor: pointer;
+                  white-space: nowrap;
+                "
+              >
+                <span id="pieceIcon" style="font-size: 13px">♪</span>
+                <span id="pieceLabel">Piece</span>
+              </button>
+              <button
                 id="shareBtn"
                 style="
                   display: inline-flex;
@@ -1667,21 +1687,47 @@
             loops: 2,
             volume: 0.85,
           });
-          const blob = new Blob([encodeWav(res.channels, res.sampleRate)], {
-            type: "audio/wav",
-          });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `ditty-${state.style}-${state.seed}.wav`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          saveWav(res, `ditty-${state.style}-${state.seed}.wav`);
         } catch (e) {}
         state.rendering = false;
         $("wavLabel").textContent = "WAV";
         $("wavIcon").textContent = "↓";
+      }
+      // A complete piece rather than a loop: two passes through the form, then the
+      // closing cadence, laid end to end.
+      async function downloadPiece() {
+        if (state.rendering) return;
+        state.rendering = true;
+        $("pieceLabel").textContent = "Composing…";
+        $("pieceIcon").textContent = "◌";
+        try {
+          const res = await renderOffline({
+            seed: state.seed,
+            style: state.style,
+            bpm: state.bpm,
+            density: state.density / 100,
+            swing: state.swing / 100,
+            passes: 2,
+            volume: 0.85,
+          });
+          saveWav(res, `unda-${state.style}-${state.seed}-piece.wav`);
+        } catch (e) {}
+        state.rendering = false;
+        $("pieceLabel").textContent = "Piece";
+        $("pieceIcon").textContent = "♪";
+      }
+      function saveWav(res, filename) {
+        const blob = new Blob([encodeWav(res.channels, res.sampleRate)], {
+          type: "audio/wav",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
       }
 
       // ---- small view updates ----
@@ -1894,6 +1940,7 @@
         $("playBtn").onclick = togglePlay;
         $("shuffleBtn").onclick = shuffle;
         $("wavBtn").onclick = downloadWav;
+        $("pieceBtn").onclick = downloadPiece;
         $("shareBtn").onclick = shareSeed;
         $("seedInput").onchange = (e) => commitSeed(e.target.value.trim());
         $("seedInput").onkeydown = (e) => {

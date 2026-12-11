@@ -319,6 +319,32 @@ describe("createSession", () => {
     expect(sawArp).toBe(true); // …and the arp plays
   });
 
+  it("piece: intro + N passes through the cycle + a closing cadence", () => {
+    const s = createSession({ seed: 9, style: "calm", humanize: false });
+    const cycle = s.sections.length - s.loopFrom;
+    const scores = s.piece(3);
+    expect(scores.length).toBe(cycle * 3 + 1); // three passes, then the ending
+    // The last score is the close: tonic chord, no drums, held to the end.
+    const closing = scores[scores.length - 1]!;
+    expect(closing.drums).toEqual([]);
+    expect(closing.parts.map((p) => p.voice).sort()).toEqual(["bass", "lead", "pad"]);
+    // The first score is the one-time opening, which the passes never repeat.
+    const opening = scores[0]!;
+    expect(opening.parts.map((p) => p.voice).sort()).toEqual(["bass", "pad"]);
+    expect(scores.filter((x) => x.bars === opening.bars && x.drums.length === 0).length).toBe(1);
+    // Deterministic: a fresh session with the same seed yields the same piece length.
+    expect(createSession({ seed: 9, style: "calm", humanize: false }).piece(3).length).toBe(
+      scores.length,
+    );
+  });
+
+  it("piece: zero passes is just the closing cadence; negative or fractional throws", () => {
+    const s = createSession({ seed: 9 });
+    expect(s.piece(0).length).toBe(1);
+    expect(() => s.piece(-1)).toThrow(RangeError);
+    expect(() => s.piece(1.5)).toThrow(RangeError);
+  });
+
   it("validates bpm, beatsPerBar, and bars eagerly", () => {
     expect(() => createSession({ bpm: 0 })).toThrow(RangeError);
     expect(() => createSession({ beatsPerBar: 0 })).toThrow(RangeError);

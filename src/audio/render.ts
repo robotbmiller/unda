@@ -16,8 +16,11 @@ export interface OfflineContextLike extends AudioContextLike {
   startRendering(): Promise<AudioBufferLike>;
 }
 
-/** Render length: EXACTLY one of `seconds` (free length) or `loops` (whole loops → gapless). */
-export type RenderLength = { seconds: number; loops?: never } | { loops: number; seconds?: never };
+/** Render length: EXACTLY one of `seconds` (free length), `loops` (whole loops → gapless), or `passes` (a complete piece). */
+export type RenderLength =
+  | { seconds: number; loops?: never; passes?: never }
+  | { loops: number; seconds?: never; passes?: never }
+  | { passes: number; seconds?: never; loops?: never };
 
 interface RenderBase {
   /** Output sample rate. Default 44100. */
@@ -54,8 +57,9 @@ export async function renderOffline(options: RenderOptions): Promise<RenderResul
   }
   const hasSeconds = options.seconds !== undefined;
   const hasLoops = options.loops !== undefined;
-  if (hasSeconds === hasLoops) {
-    throw new RangeError("renderOffline requires exactly one of { seconds, loops }");
+  const hasPasses = options.passes !== undefined;
+  if (Number(hasSeconds) + Number(hasLoops) + Number(hasPasses) !== 1) {
+    throw new RangeError("renderOffline requires exactly one of { seconds, loops, passes }");
   }
 
   const session: Session = createSession(options); // validates bpm/bars/beatsPerBar
@@ -81,7 +85,27 @@ export async function renderOffline(options: RenderOptions): Promise<RenderResul
   let seconds: number;
   let cursor = 0;
   const isLoopRender = hasLoops;
-  if (hasLoops) {
+  if (hasPasses) {
+    const passes = options.passes;
+    if (!Number.isInteger(passes) || passes < 0) {
+      throw new RangeError(`renderOffline passes must be an integer >= 0, got ${passes}`);
+    }
+    // A piece is intro + N passes through the cycle + the closing cadence. Bound it
+    // before composing: one pass is at most the whole form, which is at most the
+    // longest section times the section count.
+    const estimate = (passes + 1) * session.sections.length * nominalLoopSeconds;
+    if (estimate > MAX_RENDER_SECONDS) {
+      throw new RangeError(
+        `renderOffline: ${passes} passes (~${Math.round(estimate)}s) exceeds the ${MAX_RENDER_SECONDS}s limit`,
+      );
+    }
+    for (const score of session.piece(passes)) {
+      scores.push(score);
+      offsets.push(cursor);
+      cursor += loopSeconds(score);
+    }
+    seconds = cursor;
+  } else if (hasLoops) {
     const loops = options.loops;
     if (!Number.isInteger(loops) || loops <= 0) {
       throw new RangeError(`renderOffline loops must be a positive integer, got ${loops}`);

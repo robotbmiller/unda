@@ -165,6 +165,13 @@ export interface Session {
    * part of the cycle and `nextScore` never returns it; ask for it when ending.
    */
   closingScore(): Score;
+  /**
+   * A complete PIECE rather than an endless loop: the one-time introduction, `passes`
+   * passes through the cycle, and the closing cadence. Each Score is meant to be played
+   * after the one before it (tempos and lengths differ per section), so a renderer lays
+   * them end to end. `passes` < 1 yields just the closing.
+   */
+  piece(passes: number): Score[];
 }
 
 /** A lead must hold its note to slide onto one; below this it has already decayed. */
@@ -394,6 +401,17 @@ export function createSession(options: SessionOptions): Session {
       const score = arrangeSection(played[i]!);
       cache[i] = score;
       return score;
+    },
+    piece(passes: number): Score[] {
+      if (!Number.isInteger(passes) || passes < 0) {
+        throw new RangeError(`piece: passes must be an integer >= 0, got ${passes}`);
+      }
+      const cycle = played.length - loopFrom; // sections that repeat, after the intro
+      const total = passes * cycle;
+      const scores: Score[] = [];
+      for (let n = 0; n < total; n++) scores.push(this.nextScore());
+      scores.push(this.closingScore());
+      return scores;
     },
   };
 }

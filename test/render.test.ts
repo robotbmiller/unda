@@ -157,6 +157,33 @@ describe("renderOffline", () => {
     expect(await freqs()).toEqual(await freqs());
   });
 
+  it("passes renders a complete piece: every pass plus the closing cadence", async () => {
+    const opts = { seed: 1, bpm: 120, bars: 8, beatsPerBar: 4 };
+    const cap: Cap = {};
+    const r = await renderOffline({ ...opts, passes: 2, createContext: factory(cap) });
+    // Intro + 2 passes through the cycle + the closing cadence.
+    const probe = createSession(opts);
+    const cycle = probe.sections.length - probe.loopFrom;
+    let expectedSeconds = 0;
+    for (const sc of createSession(opts).piece(2)) {
+      expectedSeconds += sc.lengthBeats * (60 / sc.bpm);
+    }
+    expect(r.channels[0]!.length).toBe(Math.ceil(expectedSeconds * 44100));
+    expect(cap.ctx!.renderCount).toBe(1);
+    expect(cycle).toBeGreaterThan(0);
+    // A piece is a one-shot, not a loop: no tail is allocated for wrapping.
+    expect(cap.ctx!.length).toBe(r.channels[0]!.length);
+  });
+
+  it("rejects a bad passes count", async () => {
+    await expect(renderOffline({ passes: -1, createContext: factory({}) })).rejects.toThrow(
+      RangeError,
+    );
+    await expect(renderOffline({ passes: 1.5, createContext: factory({}) })).rejects.toThrow(
+      RangeError,
+    );
+  });
+
   it("requires exactly one of seconds / loops (runtime guard for untyped callers)", async () => {
     // The XOR is enforced at compile time; these cast past it to prove the runtime guard.
     await expect(
