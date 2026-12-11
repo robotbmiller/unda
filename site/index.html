@@ -1183,6 +1183,390 @@
         statusT = setTimeout(updateStatus, 2200);
       }
 
+      // ---- krill: the generative strip ----
+      // A seeded scene grammar (ridges / chladni / filaments / strings / spectrogram)
+      // that always looks different, seeded off the track seed so a shared link
+      // reproduces the same look. Reacts to the live analyser; click the strip to
+      // toggle back to plain spectrum bars.
+      const krill = {
+        active: true,
+        seed: 0,
+        rng: null,
+        scene: null,
+        sceneIndex: 0,
+        sceneAge: 0,
+        fade: 1,
+        pending: null,
+        lastKind: null,
+        palette: null,
+        feat: { rms: 0, low: 0, mid: 0, high: 0, lowOn: 0, midOn: 0, highOn: 0, pulse: 0, tonic: 0 },
+        adapt: [1e-3, 1e-3, 1e-3],
+        prevLow: 0,
+        prevMid: 0,
+        prevHigh: 0,
+        chroma: new Float32Array(12),
+        last: 0,
+      };
+      const KRILL_KINDS = ["ridges", "chladni", "filaments", "strings", "spectrogram"];
+      const KRILL_BANDS = ["low", "mid", "high"];
+      const krillLerp = (a, b, t) => a + (b - a) * t;
+      const krillArr = (n, f) => Array.from({ length: n }, f);
+      const krillClamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+      function mulberry32(a) {
+        return function () {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function hexToRgb(hex) {
+        const m = /^#?([0-9a-f]{6})$/i.exec((hex || "").trim());
+        if (!m) return [0.2, 0.7, 0.8];
+        const v = parseInt(m[1], 16);
+        return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+      }
+
+      // The strip palette comes from the page's own theme colours, so krill looks
+      // like unda rather than importing its own palette.
+      function krillPalette(r) {
+        const mix = r();
+        return {
+          bg: cssVar("--bg2") || "#0a1c29",
+          a: cssVar("--accent"),
+          b: mix < 0.5 ? cssVar("--gold") : cssVar("--coral"),
+          c: mix < 0.5 ? cssVar("--coral") : cssVar("--gold"),
+        };
+      }
+
+      function krillMakeScene() {
+        const r = mulberry32((krill.seed ^ Math.imul(krill.sceneIndex + 1, 0x9e3779b9)) >>> 0);
+        krill.sceneIndex++;
+        const pool = KRILL_KINDS.filter((k) => k !== krill.lastKind);
+        const kind = pool[Math.floor(r() * pool.length)];
+        krill.lastKind = kind;
+        const p = { life: 15 + r() * 12 };
+        if (kind === "ridges") {
+          p.n = 2 + Math.floor(r() * 4);
+          p.f1 = krillArr(p.n, () => 1 + Math.floor(r() * 3));
+          p.f2 = krillArr(p.n, () => 1 + Math.floor(r() * 4));
+          p.f3 = krillArr(p.n, () => 1 + Math.floor(r() * 5));
+          p.s1 = krillArr(p.n, () => (r() * 2 - 1) * 0.9);
+          p.s2 = krillArr(p.n, () => (r() * 2 - 1) * 0.9);
+          p.s3 = krillArr(p.n, () => (r() * 2 - 1) * 0.9);
+          p.ph = krillArr(p.n, () => r() * Math.PI * 2);
+          p.a = krillArr(p.n, () => 6 + r() * 26);
+          p.b = krillArr(p.n, () => 6 + r() * 26);
+          p.c = krillArr(p.n, () => 4 + r() * 18);
+          p.lw = krillArr(p.n, () => 1 + r() * 1.6);
+        } else if (kind === "chladni") {
+          p.count = 2 + Math.floor(r() * 2);
+          p.m = krillArr(p.count, () => 2 + Math.floor(r() * 5));
+          p.n2 = krillArr(p.count, () => 2 + Math.floor(r() * 7));
+          p.amp = krillArr(p.count, () => 0.5 + r() * 0.9);
+          p.dp = krillArr(p.count, () => (r() * 2 - 1) * 0.5);
+          p.dq = krillArr(p.count, () => (r() * 2 - 1) * 0.5);
+          p.gamma = 1.4 + r() * 2.2;
+        } else if (kind === "filaments") {
+          p.count = 120 + Math.floor(r() * 100);
+          p.kx = 0.6 + r() * 1.8;
+          p.ky = 0.6 + r() * 1.8;
+          p.tx = 0.3 + r() * 0.7;
+          p.ty = 0.3 + r() * 0.7;
+          p.speed = 0.7 + r() * 1.2;
+          p.rseed = Math.floor(r() * 0xffffffff);
+        } else if (kind === "strings") {
+          p.count = 5 + Math.floor(r() * 8);
+          p.decay = 1.6 + r() * 2.4;
+          p.items = krillArr(p.count, () => ({
+            x: 0.04 + r() * 0.92,
+            m: 2 + Math.floor(r() * 4),
+            band: Math.floor(r() * 3),
+            phase: r() * Math.PI * 2,
+            speed: 2 + r() * 4,
+            amp: 0,
+          }));
+        }
+        return { kind, params: p };
+      }
+
+      function krillSeed(seed) {
+        krill.seed = (seed >>> 0) || 1;
+        krill.rng = mulberry32(krill.seed);
+        krill.palette = krillPalette(krill.rng);
+        krill.sceneIndex = 0;
+        krill.sceneAge = 0;
+        krill.lastKind = null;
+        krill.scene = krillMakeScene();
+        krill.pending = null;
+        krill.fade = 1;
+        krill.last = performance.now();
+      }
+
+      function krillFeatures(dt, playing) {
+        const f = krill.feat;
+        if (playing) {
+          audio.analyser.getByteFrequencyData(freq);
+          const n = freq.length;
+          const binHz = audio.raw.sampleRate / 2 / n;
+          const acc = [0, 0, 0];
+          const counts = [0, 0, 0];
+          let sum = 0;
+          krill.chroma.fill(0);
+          for (let i = 1; i < n; i++) {
+            const hz = i * binHz;
+            const m = freq[i] / 255;
+            sum += m * m;
+            if (hz < 250) {
+              acc[0] += m;
+              counts[0]++;
+            } else if (hz < 2000) {
+              acc[1] += m;
+              counts[1]++;
+            } else if (hz < 8000) {
+              acc[2] += m;
+              counts[2]++;
+            }
+            if (hz > 60 && hz < 4000 && m > 0.04) {
+              const pc = ((Math.round(69 + 12 * Math.log2(hz / 440)) % 12) + 12) % 12;
+              krill.chroma[pc] += m;
+            }
+          }
+          f.rms = krillClamp01(Math.sqrt(sum / n) * 1.6);
+          const prev = [krill.prevLow, krill.prevMid, krill.prevHigh];
+          for (let i = 0; i < 3; i++) {
+            const target = krillClamp01((acc[i] / Math.max(1, counts[i])) * 2.4);
+            const flux = Math.max(0, target - prev[i]);
+            krill.adapt[i] = krill.adapt[i] * 0.94 + flux * 0.06;
+            const onset = krillClamp01(
+              (flux - krill.adapt[i] * 1.3) / (krill.adapt[i] * 3 + 1e-4),
+            );
+            f[KRILL_BANDS[i] + "On"] = onset;
+            f[KRILL_BANDS[i]] = krillLerp(prev[i], target, 1 - Math.exp(-dt * 10));
+          }
+          krill.prevLow = f.low;
+          krill.prevMid = f.mid;
+          krill.prevHigh = f.high;
+          let maxC = 1e-6;
+          let tonic = 0;
+          for (let i = 0; i < 12; i++) {
+            if (krill.chroma[i] > maxC) {
+              maxC = krill.chroma[i];
+              tonic = i;
+            }
+          }
+          f.tonic = tonic;
+          f.pulse = krillClamp01(f.lowOn * 0.7 + f.midOn * 0.4 + f.rms * 0.5);
+        } else {
+          const t = performance.now() / 1000;
+          f.rms = 0.1 + 0.05 * Math.sin(t * 0.8);
+          f.low = 0.3 + 0.2 * Math.sin(t * 0.5);
+          f.mid = 0.24 + 0.14 * Math.sin(t * 0.7 + 1);
+          f.high = 0.14 + 0.1 * Math.sin(t * 1.1 + 2);
+          f.lowOn = Math.max(0, Math.sin(t * 1.3)) * 0.5;
+          f.midOn = Math.max(0, Math.sin(t * 1.7 + 1)) * 0.4;
+          f.highOn = Math.max(0, Math.sin(t * 2.1 + 2)) * 0.3;
+          f.pulse = Math.max(0, Math.sin(t * 1.3)) * 0.5;
+        }
+      }
+
+      function krillUpdateScene(dt) {
+        krill.sceneAge += dt;
+        if (!krill.pending && krill.sceneAge > krill.scene.params.life)
+          krill.pending = krillMakeScene();
+        if (krill.pending) {
+          krill.fade -= dt / 0.45;
+          if (krill.fade <= 0) {
+            krill.scene = krill.pending;
+            krill.pending = null;
+            krill.fade = 0;
+            krill.sceneAge = 0;
+          }
+        } else if (krill.fade < 1) {
+          krill.fade = Math.min(1, krill.fade + dt / 0.45);
+        }
+      }
+
+      function krillDraw(ctx, cv) {
+        if (krill.seed !== (state.seed >>> 0)) krillSeed(state.seed);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - krill.last) / 1000);
+        krill.last = now;
+        const playing = Boolean(state.playing && audio);
+        krillFeatures(dt, playing);
+        krillUpdateScene(dt);
+        const f = krill.feat;
+        const pal = krill.palette;
+        const w = cv.clientWidth;
+        const h = cv.clientHeight;
+        const time = now / 1000;
+        const A = krillClamp01(krill.fade);
+        const s = krill.scene;
+        const p = s.params;
+
+        ctx.save();
+        if (s.kind === "filaments") {
+          if (!p.parts) {
+            const r = mulberry32(p.rseed);
+            p.parts = krillArr(p.count, () => ({ x: r() * w, y: r() * h, c: r() < 0.5 ? 0 : 1 }));
+          }
+          ctx.fillStyle = pal.bg;
+          ctx.globalAlpha = 0.16;
+          ctx.fillRect(0, 0, w, h);
+          ctx.globalAlpha = 1;
+          const speed = (0.6 + f.rms * 3 + f.pulse * 2.5) * p.speed;
+          const paths = [new Path2D(), new Path2D()];
+          for (const q of p.parts) {
+            const a =
+              Math.sin(q.x * p.kx * 0.01 + time * p.tx) +
+              Math.cos(q.y * p.ky * 0.01 - time * p.ty) +
+              Math.PI;
+            const nx = q.x + Math.cos(a) * speed * dt * 60;
+            const ny = q.y + Math.sin(a) * speed * dt * 60;
+            paths[q.c].moveTo(q.x, q.y);
+            paths[q.c].lineTo(nx, ny);
+            q.x = nx < -4 ? w + 4 : nx > w + 4 ? -4 : nx;
+            q.y = ny < -4 ? h + 4 : ny > h + 4 ? -4 : ny;
+          }
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = pal.a;
+          ctx.globalAlpha = 0.16;
+          ctx.stroke(paths[0]);
+          ctx.strokeStyle = pal.b;
+          ctx.stroke(paths[1]);
+          ctx.restore();
+          return;
+        }
+
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = A;
+
+        if (s.kind === "ridges") {
+          for (let i = 0; i < p.n; i++) {
+            const base = h * (0.22 + (0.56 * i) / Math.max(1, p.n - 1));
+            ctx.beginPath();
+            for (let x = 0; x <= w; x += 3) {
+              const u = x / w;
+              let y = base;
+              y -= f.low * p.a[i] * Math.sin(u * p.f1[i] * Math.PI * 2 + time * p.s1[i]);
+              y -= f.mid * p.b[i] * Math.sin(u * p.f2[i] * Math.PI * 2 - time * p.s2[i] + p.ph[i]);
+              y -= f.high * p.c[i] * Math.sin(u * p.f3[i] * Math.PI * 2 + time * p.s3[i]);
+              y -= f.rms * 16;
+              y = y < 2 ? 2 : y > h - 2 ? h - 2 : y;
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = [pal.a, pal.b, pal.c][i % 3];
+            ctx.globalAlpha = A * 0.45;
+            ctx.lineWidth = p.lw[i];
+            ctx.stroke();
+          }
+        } else if (s.kind === "chladni") {
+          const cw = Math.max(48, Math.floor((w * dpr) / 4));
+          const ch = Math.max(20, Math.floor((h * dpr) / 3));
+          if (!s.off || s.off.width !== cw || s.off.height !== ch) {
+            s.off = document.createElement("canvas");
+            s.off.width = cw;
+            s.off.height = ch;
+            s.octx = s.off.getContext("2d");
+            s.img = s.octx.createImageData(cw, ch);
+          }
+          const data = s.img.data;
+          const colA = hexToRgb(pal.a);
+          const colB = hexToRgb(pal.b);
+          const glow = 0.2 + f.mid * 1.1 + f.rms * 0.7;
+          let k = 0;
+          for (let y = 0; y < ch; y++) {
+            for (let x = 0; x < cw; x++) {
+              let v = 0;
+              for (let i = 0; i < p.count; i++) {
+                v +=
+                  p.amp[i] *
+                  Math.sin((p.m[i] * Math.PI * x) / cw + time * p.dp[i]) *
+                  Math.sin((p.n2[i] * Math.PI * y) / ch + time * p.dq[i]);
+              }
+              const nodal = Math.exp(-Math.abs(v) * p.gamma);
+              const t = krillClamp01((v + 1) / 2);
+              data[k++] = krillLerp(colA[0], colB[0], t) * nodal * glow;
+              data[k++] = krillLerp(colA[1], colB[1], t) * nodal * glow;
+              data[k++] = krillLerp(colA[2], colB[2], t) * nodal * glow;
+              data[k++] = 255;
+            }
+          }
+          s.octx.putImageData(s.img, 0, 0);
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(s.off, 0, 0, w, h);
+        } else if (s.kind === "strings") {
+          const onsets = [f.lowOn, f.midOn, f.highOn];
+          for (const it of p.items) {
+            if (onsets[it.band] > 0.2) it.amp = Math.min(1, it.amp + onsets[it.band] * 0.8);
+            it.amp *= Math.exp(-dt * p.decay);
+            const x = it.x * w;
+            ctx.beginPath();
+            const steps = 24;
+            for (let i = 0; i <= steps; i++) {
+              const u = i / steps;
+              const off =
+                it.amp * 16 * Math.sin(it.m * Math.PI * u) * Math.sin(it.phase + time * it.speed);
+              if (i === 0) ctx.moveTo(x + off, u * h);
+              else ctx.lineTo(x + off, u * h);
+            }
+            ctx.strokeStyle = [pal.a, pal.b, pal.c][it.band];
+            ctx.globalAlpha = A * (0.2 + it.amp * 0.7);
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+          }
+        } else if (s.kind === "spectrogram") {
+          const pw = Math.max(2, Math.floor(w * dpr));
+          const ph = Math.max(2, Math.floor(h * dpr));
+          if (!s.a || s.a.width !== pw || s.a.height !== ph) {
+            s.a = document.createElement("canvas");
+            s.a.width = pw;
+            s.a.height = ph;
+            s.b = document.createElement("canvas");
+            s.b.width = pw;
+            s.b.height = ph;
+            s.ac = s.a.getContext("2d");
+            s.bc = s.b.getContext("2d");
+            s.ac.fillStyle = pal.bg;
+            s.ac.fillRect(0, 0, pw, ph);
+            s.bc.fillStyle = pal.bg;
+            s.bc.fillRect(0, 0, pw, ph);
+          }
+          const col = Math.max(2, Math.round(pw / 220));
+          s.bc.globalCompositeOperation = "copy";
+          s.bc.drawImage(s.a, -col, 0);
+          s.bc.globalCompositeOperation = "source-over";
+          const x = pw - col;
+          const bands = [f.low, f.mid, f.high];
+          const colors = [pal.a, pal.b, pal.c];
+          for (let i = 0; i < 3; i++) {
+            const zone = ph / 3;
+            const y = ph - (i + 1) * zone;
+            s.bc.fillStyle = colors[i];
+            s.bc.globalAlpha = 0.08 + krillClamp01(bands[i]) * 0.85;
+            s.bc.fillRect(x, y, col, zone);
+          }
+          s.bc.globalAlpha = 0.8;
+          s.bc.fillStyle = pal.c;
+          s.bc.fillRect(x, 0, col, Math.max(2, ph * 0.08));
+          s.bc.globalAlpha = 1;
+          ctx.drawImage(s.b, 0, 0, w, h);
+          const ta = s.a;
+          s.a = s.b;
+          s.b = ta;
+          const tc = s.ac;
+          s.ac = s.bc;
+          s.bc = tc;
+        }
+        ctx.restore();
+      }
+
       // ---- visualizer ----
       const cssVar = (n) =>
         getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#15A06A";
@@ -1197,6 +1581,12 @@
       }
       function startViz() {
         const cv = $("viz");
+        cv.style.cursor = "pointer";
+        cv.title = "Click to switch between the generative strip and spectrum bars";
+        cv.addEventListener("click", () => {
+          krill.active = !krill.active;
+        });
+        krillSeed(state.seed);
         const draw = () => {
           raf = requestAnimationFrame(draw);
           // Live form-strip highlight: which section is playing now (by elapsed audio time).
@@ -1235,6 +1625,10 @@
             cv.height = h * dpr;
           }
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          if (krill.active) {
+            krillDraw(ctx, cv);
+            return;
+          }
           ctx.clearRect(0, 0, w, h);
           const accent = cssVar("--accent"),
             coral = cssVar("--coral"),
