@@ -88,6 +88,8 @@ export { makeNoiseTable, DEFAULT_NOISE_LENGTH } from "./noise";
 export { STYLES, pickStyle } from "./styles";
 export type { Style, ChosenStyle, StyleName, ScaleKey } from "./styles";
 export { encodeWav } from "./wav";
+export { scoreToMidi, freqToMidi, PPQ } from "./midi/export";
+export type { MidiExportOptions } from "./midi/export";
 
 // The seed→music brain (pure: no AudioContext) — the base of EngineOptions /
 // RenderOptions, and what you need to build your own playback shell.

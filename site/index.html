@@ -307,6 +307,25 @@
                 <span id="pieceLabel">Piece</span>
               </button>
               <button
+                id="midiBtn"
+                style="
+                  display: inline-flex;
+                  align-items: center;
+                  gap: 8px;
+                  border: 1px solid var(--line);
+                  background: var(--surface2);
+                  color: var(--ink);
+                  font-weight: 600;
+                  font-size: 14px;
+                  padding: 9px 14px;
+                  border-radius: 10px;
+                  cursor: pointer;
+                  white-space: nowrap;
+                "
+              >
+                <span style="font-size: 13px">♬</span> MIDI
+              </button>
+              <button
                 id="shareBtn"
                 style="
                   display: inline-flex;
@@ -485,6 +504,7 @@
         createSession,
         DRUM_GROOVES,
         TALAS,
+        scoreToMidi,
       } from "./lib/core.js";
 
       const $ = (id) => document.getElementById(id);
@@ -1084,6 +1104,27 @@
         $("pieceLabel").textContent = "Piece";
         $("pieceIcon").textContent = "♪";
       }
+      // The same piece as editable events: one pass through the form as a MIDI file,
+      // for a DAW, sequencer or sampler.
+      function downloadMidi() {
+        const session = createSession({
+          seed: state.seed,
+          style: state.style,
+          bpm: state.bpm,
+          density: state.density / 100,
+          swing: state.swing / 100,
+        });
+        const bytes = scoreToMidi(session.nextScore());
+        const blob = new Blob([bytes], { type: "audio/midi" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `unda-${state.style}-${state.seed}.mid`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
       function saveWav(res, filename) {
         const blob = new Blob([encodeWav(res.channels, res.sampleRate)], {
           type: "audio/wav",
@@ -1230,6 +1271,7 @@
         $("shuffleBtn").onclick = shuffle;
         $("wavBtn").onclick = downloadWav;
         $("pieceBtn").onclick = downloadPiece;
+        $("midiBtn").onclick = downloadMidi;
         $("shareBtn").onclick = shareSeed;
         $("seedInput").onchange = (e) => commitSeed(e.target.value.trim());
         $("seedInput").onkeydown = (e) => {
