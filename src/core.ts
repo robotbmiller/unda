@@ -90,6 +90,8 @@ export type { Style, ChosenStyle, StyleName, ScaleKey } from "./styles";
 export { encodeWav } from "./wav";
 export { scoreToMidi, freqToMidi, PPQ } from "./midi/export";
 export type { MidiExportOptions } from "./midi/export";
+export { midiToSketch } from "./midi/import";
+export type { MidiSketch, SketchTrack, SketchNote } from "./midi/import";
 
 // The seed→music brain (pure: no AudioContext) — the base of EngineOptions /
 // RenderOptions, and what you need to build your own playback shell.
