@@ -17,7 +17,18 @@ import { type StyleName } from "../src/styles";
  * falls apart, so those are the ones worth spending the matrix on.
  */
 
-const STYLES: StyleName[] = ["peppy", "calm", "playful", "dreamy", "lofi", "cinematic", "ambient"];
+const STYLES: StyleName[] = [
+  "peppy",
+  "calm",
+  "playful",
+  "dreamy",
+  "lofi",
+  "cinematic",
+  "ambient",
+  "gamelan",
+  "chiptune",
+  "jazz",
+];
 const FORMS: (FormKind | undefined)[] = [undefined, "song", "kriti"];
 const ARP_ROLES: (ArpRole | undefined)[] = [undefined, "arp", "double", "harmony", "counter"];
 const ARCHETYPES: SessionOptions["voices"][] = [

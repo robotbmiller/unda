@@ -387,6 +387,79 @@ export const STYLES = {
       bass: ["subBass"],
     },
   },
+  gamelan: {
+    name: "gamelan",
+    // Javanese/Balinese-flavoured: slendro and pelog over their nearest Western
+    // parents (both are pitch-class subsets of the pentatonic/major collections used
+    // here), metallophones for lead and sparkle, a warm bed, and a gong-like time feel.
+    keys: [
+      // slendro ⊂ mixolydian, pelog ⊂ phrygian, hirajoshi ⊂ naturalMinor.
+      { parent: SCALES.mixolydian, raga: SCALES.slendro, carnatic: false },
+      { parent: SCALES.phrygian, raga: SCALES.pelog, carnatic: false },
+      { parent: SCALES.naturalMinor, raga: SCALES.hirajoshi, carnatic: false },
+    ],
+    grooves: ["soft", "halfTime", "straight"],
+    bpm: [64, 88],
+    swing: [0, 0.12],
+    density: [0.3, 0.55],
+    rootMidi: [55, 62],
+    sevenths: [0, 3, 4],
+    instruments: {
+      lead: ["gamelan", "marimba"],
+      pad: ["glassPad", "warmPad", "choir"],
+      arp: ["gamelan", "bell", "glockenspiel"],
+      bass: ["subBass", "roundBass"],
+    },
+  },
+  chiptune: {
+    name: "chiptune",
+    // 8-bit: bare pulse leads, pentatonic/minor lines, fast tempos, and a busy
+    // backbeat. Hirajoshi and the "in" scale give it that console-era melancholy.
+    keys: [
+      // majorPentatonic ⊂ major, minorPentatonic ⊂ naturalMinor,
+      // hirajoshi ⊂ harmonicMinor, inScale ⊂ phrygian.
+      { parent: SCALES.major, raga: SCALES.majorPentatonic, carnatic: false },
+      { parent: SCALES.naturalMinor, raga: SCALES.minorPentatonic, carnatic: false },
+      { parent: SCALES.harmonicMinor, raga: SCALES.hirajoshi, carnatic: false },
+      { parent: SCALES.phrygian, raga: SCALES.inScale, carnatic: false },
+    ],
+    grooves: ["busy", "straight", "fourOnFloor", "halfDouble", "sixEight"],
+    bpm: [128, 156],
+    swing: [0, 0.1],
+    density: [0.6, 0.9],
+    rootMidi: [57, 64],
+    sevenths: [], // triads only — the era
+    instruments: {
+      lead: ["chiptuneLead", "squareLead", "pluck"],
+      pad: ["organ", "glassPad"],
+      arp: ["synthArp", "pluck", "musicBox"],
+      bass: ["subBass", "roundBass"],
+    },
+  },
+  jazz: {
+    name: "jazz",
+    // A small combo: swung eighths, a ride-cymbal groove, walking bass, e-piano or
+    // harpsichord comping, and lush seventh chords throughout.
+    keys: [
+      { parent: SCALES.major, raga: SCALES.major, carnatic: false },
+      { parent: SCALES.dorian, raga: SCALES.dorian, carnatic: false },
+      { parent: SCALES.mixolydian, raga: SCALES.mixolydian, carnatic: false },
+      { parent: SCALES.melodicMinor, raga: SCALES.melodicMinor, carnatic: false },
+      { parent: SCALES.harmonicMinor, raga: SCALES.harmonicMinor, carnatic: false },
+    ],
+    grooves: ["swing", "straight", "halfTime"],
+    bpm: [88, 132],
+    swing: [0.45, 0.66], // the shuffle that makes it swing
+    density: [0.3, 0.6],
+    rootMidi: [52, 60],
+    sevenths: [0, 1, 2, 3, 4, 5, 6], // sevenths everywhere
+    instruments: {
+      lead: ["epiano", "harpsichord", "clarinet", "sitar"],
+      pad: ["warmPad", "organ", "strings"],
+      arp: ["harpsichord", "celesta"],
+      bass: ["roundBass", "subBass"],
+    },
+  },
 } as const satisfies Record<string, Style>;
 
 export type StyleName = keyof typeof STYLES;

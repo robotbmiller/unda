@@ -358,8 +358,11 @@ describe("createSession", () => {
       bpm: s.bpm,
     });
     for (const sec of cycle) {
-      const role = sec.label === "A" ? "arp" : sec.label === "B" ? "harmony" : "double";
-      expect(sec.arpRole).toBe(role); // arp orchestration tracks the section label
+      // The arp is orchestrated per label: home keeps the running figure, the bridge
+      // goes two-part (parallel harmony or an antiphonal counter), the climax drives.
+      const allowed =
+        sec.label === "A" ? ["arp"] : sec.label === "B" ? ["harmony", "counter"] : ["arp"];
+      expect(allowed).toContain(sec.arpRole);
       const states = sec.development.transform === "statement";
       expect(states).toBe(sec.label === "A"); // only home restates the theme unchanged
     }

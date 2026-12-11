@@ -157,6 +157,9 @@ const FORM_TEMPLATES: readonly FormTemplate[] = [
   { kind: "song", parts: ["A", "A", "B", "A", "B", "A"] }, // extended AABA
   { kind: "song", parts: ["A", "B", "A", "C", "A"] }, // rondo-ish, returns home
   { kind: "song", parts: ["A", "B", "C", "A"] }, // build through bridge to climax, then home
+  { kind: "song", parts: ["A", "B", "A", "C", "A", "B", "A"] }, // rondo: the refrain between every episode
+  { kind: "song", parts: ["A", "B", "A", "B", "C", "A"] }, // variations: each return reworked, then a climax
+  { kind: "song", parts: ["A", "B", "C", "B"] }, // through-composed: drifts out and back, never repeats A
   // The kriti cycle: pallavi · anupallavi · pallavi · charanam · pallavi.
   { kind: "kriti", parts: ["A", "B", "A", "C", "A"] },
 ];

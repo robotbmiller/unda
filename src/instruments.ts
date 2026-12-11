@@ -365,6 +365,49 @@ export const INSTRUMENTS = {
     filter: { type: "lowpass", cutoff: 2200, q: 1.5, envAmount: 1800, envDecay: 0.1 },
     reverbSend: 0.3,
   },
+  harpsichord: {
+    name: "harpsichord",
+    // A plucked keyboard: a bright, metally pluck with a fast decay and no sustain,
+    // plus a quiet octave doubling that gives it the baroque "quill" bite.
+    voices: ["lead", "arp"],
+    layers: [{ kind: "sawtooth" }, { kind: "square", ratio: 2, gain: 0.18 }],
+    amp: { attack: 0.002, decay: 0.32, sustain: 0.05, release: 0.18 },
+    filter: { type: "lowpass", cutoff: 3600, q: 1.2, envAmount: 1800, envDecay: 0.12 },
+    reverbSend: 0.28,
+  },
+  sitar: {
+    name: "sitar",
+    // A plucked raga voice: bright saw pair with a strong bloom, plus a touch of FM
+    // for the jawari buzz. Suited to lead and arp.
+    voices: ["lead", "arp"],
+    layers: [{ kind: "sawtooth" }, { kind: "triangle", ratio: 2, gain: 0.3 }],
+    amp: { attack: 0.004, decay: 0.5, sustain: 0.15, release: 0.35 },
+    filter: { type: "lowpass", cutoff: 2600, q: 2, envAmount: 2200, envDecay: 0.2 },
+    vibrato: { rateHz: 5.5, depthCents: 6, delaySec: 0.4 },
+    reverbSend: 0.35,
+  },
+  gamelan: {
+    name: "gamelan",
+    // A metallophone bar: inharmonic bell partials (FM) with a long shimmering ring.
+    voices: ["arp", "lead", "pad"],
+    layers: [
+      { kind: "sine", fm: { ratio: 2.7, index: 3, decay: 0.5 } },
+      { kind: "sine", ratio: 1.5, gain: 0.35 },
+    ],
+    amp: { attack: 0.002, decay: 1.1, sustain: 0.12, release: 0.9 },
+    tremolo: { rateHz: 3.2, depth: 0.1 }, // the paired-bronze "ombak" beat
+    reverbSend: 0.5,
+  },
+  chiptuneLead: {
+    name: "chiptuneLead",
+    // An 8-bit pulse lead: a bare square with a pinch of pitch-shimmer, no filter
+    // warmth to hide behind.
+    voices: ["lead", "arp"],
+    layers: [{ kind: "square" }],
+    amp: { attack: 0.001, decay: 0.08, sustain: 0.55, release: 0.06 },
+    gain: 0.65,
+    reverbSend: 0.08,
+  },
 
   // ── drone ──
   tanpura: {
@@ -483,6 +526,30 @@ export const DRUM_KITS = {
       highpass: 900,
     },
     hat: { kind: "noise", gain: 0.22, ampDecay: 0.035, noiseGain: 1, highpass: 4200 }, // dry finger taps
+  },
+  /**
+   * A jazz kit: a soft round kick (feathered, not thumped), a brushy snare, and a
+   * darker ride-like hat that rings longer than a dance hat.
+   */
+  jazz: {
+    kick: {
+      kind: "tone",
+      gain: 0.55,
+      ampDecay: 0.22,
+      freqStart: 90,
+      freqEnd: 55,
+      pitchDecay: 0.05,
+    },
+    snare: {
+      kind: "mixed",
+      gain: 0.36,
+      ampDecay: 0.22,
+      freqStart: 220,
+      noiseGain: 0.55,
+      toneGain: 0.3,
+      highpass: 1600,
+    },
+    hat: { kind: "noise", gain: 0.26, ampDecay: 0.16, noiseGain: 1, highpass: 5200 }, // ride shimmer
   },
 } as const satisfies Record<string, Record<DrumName, DrumVoice>>;
 

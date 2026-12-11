@@ -35,6 +35,15 @@ export const SCALES = {
   minorPentatonic: [0, 3, 5, 7, 10],
   blues: [0, 3, 5, 6, 7, 10],
   wholeTone: [0, 2, 4, 6, 8, 10],
+  // Javanese gamelan pathet, approximated in equal temperament. Slendro is the
+  // five-tone, roughly equidistant scale; pelog is the seven-tone one with the
+  // pinched, distinctive intervals. Both are integer stand-ins for non-12-TET tunings.
+  slendro: [0, 2, 5, 7, 9], // five near-equal steps
+  pelog: [0, 1, 3, 7, 8, 10], // seven steps, pinched 1–3 and 7–8
+  // Japanese in scale (the "heartfelt" minor pentatonic) and hirajoshi, both common
+  // in chiptune-era game music.
+  inScale: [0, 1, 5, 7, 8],
+  hirajoshi: [0, 2, 3, 7, 8],
   // --- bright Carnatic ragas (some alias a Western mode) ---
   // A raga's identity is not in its note set: as sets, kalyani IS lydian and bilahari IS
   // major. What tells them apart is how the line MOVES — the arohana/avarohana it climbs and

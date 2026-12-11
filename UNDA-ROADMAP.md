@@ -57,7 +57,7 @@ These all live in the **pure brain** and are testable in Node, upstream-style.
    entries auto-join the randomizer. Ideas: "gamelan" (slendro/pelog + metallophones),
    "baroque chamber" (harpsichord-ish plucks, counterpoint-forward arp roles), "chiptune"
    (square/triangle leads, low-rate noise drums), "jazz trio" (walking bass + ride cymbal
-   + ii–V comping), "cinematic drums" (taiko kit).
+   - ii–V comping), "cinematic drums" (taiko kit).
 2. **New forms.** `FORM_TEMPLATES` currently has song (AABA, ABAB, …) and kriti. Add a
    **rondo**, **theme-and-variations** (each return develops the motif further), and a
    **through-composed ambient** form that never returns to A.
@@ -65,8 +65,8 @@ These all live in the **pure brain** and are testable in Node, upstream-style.
    7/8 Western groove, a 5/4 variant, and section-level accelerando/ritardando
    (currently only a per-section `bpmScale`).
 4. **More ragas and gamaka.** Extend `SCALES`, `RAGA_PATHS`, `RAGA_KAMPITA`,
-   `RAGA_NYASA`. Add gamaka types beyond slide/shake: *jaru* (glide into a note),
-   *nokku* (a quick touch from below), *odukkal* (a flick back).
+   `RAGA_NYASA`. Add gamaka types beyond slide/shake: _jaru_ (glide into a note),
+   _nokku_ (a quick touch from below), _odukkal_ (a flick back).
 5. **Melodic craft.**
    - **Call-and-response between voices** beyond the current `counter` arp role.
    - **Harmonic rhythm variety**: half-bar chords exist; add two-chords-per-beat accent bars.

@@ -168,6 +168,7 @@ export const DRUM_GROOVES = {
   halfDouble: { beatsPerBar: 4, kick: [0], snare: [2], hat: SIXTEENTHS }, // slow backbeat, double-time hats
   waltz: { beatsPerBar: 3, kick: [0], snare: [1, 2], hat: [0, 1, 2] }, // 3/4 oom-pah-pah
   sixEight: { beatsPerBar: 6, kick: [0, 3], snare: [3], hat: [0, 1, 2, 3, 4, 5] }, // 6/8 compound lilt
+  swing: { beatsPerBar: 4, kick: [0, 2], snare: [1, 3], hat: EIGHTHS }, // ride on every eighth; the style's swing turns it into a shuffle
   none: { beatsPerBar: 4, kick: [], snare: [], hat: [] },
 
   // ── talas ──
