@@ -1697,15 +1697,22 @@ uniform vec4 uAudio;
 uniform float uBeat;
 uniform vec3 uChroma;
 uniform float uSeed;
-
-// FragCoord.xyz aliases, so a raw FragCoord export pastes in unchanged.
-uniform vec2 u_resolution;
-uniform float u_time;
-uniform float u_time_delta;
-uniform int u_frame;
-uniform vec4 u_mouse;
-uniform vec4 u_date;
 `;
+      // FragCoord.xyz aliases, so a raw FragCoord export pastes in unchanged.
+      // Skipped when the pasted shader declares the same uniform itself (a second
+      // declaration would be a redefinition).
+      const ALIASES = [
+        ["u_resolution", "uniform vec2 u_resolution;"],
+        ["u_time", "uniform float u_time;"],
+        ["u_time_delta", "uniform float u_time_delta;"],
+        ["u_frame", "uniform int u_frame;"],
+        ["u_mouse", "uniform vec4 u_mouse;"],
+        ["u_date", "uniform vec4 u_date;"],
+      ];
+      const aliasBlock = (src) =>
+        ALIASES.filter(([name]) => !new RegExp("\\b" + name + "\\b").test(src))
+          .map(([, decl]) => decl)
+          .join("\n");
       const WRAPPER_TAIL = `
 void main() {
   vec4 c = vec4(0.0, 0.0, 0.0, 1.0);
@@ -1891,12 +1898,44 @@ void main() {
         el.style.color = err ? "var(--coral)" : "var(--ink3)";
       }
 
+      // Assemble the source into a compilable fragment shader. Shadertoy-style
+      // (mainImage, no main) gets the wrapper tail; a FragCoord-style export that
+      // brings its own main() is left alone, since a second main is a redefinition.
+      function shaderAssemble(src) {
+        const hasMain = /\bvoid\s+main\s*\(/.test(src);
+        const wrapped = !hasMain && src.includes("mainImage");
+        return {
+          code: PREAMBLE + aliasBlock(src) + "\n" + src + (wrapped ? WRAPPER_TAIL : ""),
+          wrapped,
+        };
+      }
+
+      // Rewrite compiler line numbers (which count the injected setup) back to
+      // lines in the pasted source, so "0:341" points at something the user can find.
+      function shaderErrorText(message, src, wrapped) {
+        const prefixLines = PREAMBLE.split("\n").length - 1 + aliasBlock(src).split("\n").length;
+        const srcLines = src.split("\n").length;
+        return String(message)
+          .split("\n")
+          .map((line) => {
+            const m = /^(?:ERROR:\s*)?\d+:(\d+)(?:\(\d+\))?:?\s*(.*)$/.exec(line.trim());
+            if (!m) return line;
+            const n = Number(m[1]);
+            const rest = m[2] || "";
+            if (n <= prefixLines) return `setup: ${rest}`;
+            const userLine = n - prefixLines;
+            if (wrapped && userLine > srcLines) return `wrapper: ${rest}`;
+            return `line ${userLine}: ${rest}`;
+          })
+          .join("\n");
+      }
+
       // Compile and activate a shader source. Returns an error message, or null.
       function shaderApply(src, name, id) {
         if (!gl) return "WebGL2 is not available in this browser";
+        const { code, wrapped } = shaderAssemble(src);
         try {
-          const full = src.includes("mainImage") ? PREAMBLE + src + WRAPPER_TAIL : PREAMBLE + src;
-          const prog = shaderProgram(VS_QUAD, full);
+          const prog = shaderProgram(VS_QUAD, code);
           if (shaderState.program) gl.deleteProgram(shaderState.program);
           shaderState.program = prog;
           shaderState.uniform = shaderUniformSetter(prog);
@@ -1911,7 +1950,7 @@ void main() {
           shaderPersist();
           return null;
         } catch (err) {
-          return err.message || String(err);
+          return shaderErrorText(err.message || String(err), src, wrapped);
         }
       }
 
